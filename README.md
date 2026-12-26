@@ -1,0 +1,195 @@
+# LEGO Racers 2 – Fan Rebuild in Godot
+
+🇩🇪 [Deutsch](#deutsch) · 🇬🇧 [English](#english) · 📜 [Changelog](CHANGELOG.md)
+
+> 🚧 **Stand:** Der Quellstand ist online. Screenshots und das fertige Paket 1.0 folgen; die neue Grafik („Modified“)
+> wird noch abgestimmt.
+>
+> 🚧 **Status:** The source is online. Screenshots and the finished 1.0 package will follow; the new graphics ("Modified")
+> are still being tuned.
+
+---
+
+<a id="deutsch"></a>
+# 🇩🇪 Deutsch
+
+**Ein inoffizieller Fan-Nachbau von *LEGO Racers 2* (2001) in der freien Engine [Godot 4](https://godotengine.org/).**
+
+> ⚠️ **Dieses Repository enthält keine Originaldateien.** Keine Modelle, Texturen, Klänge, Musik, Texte oder Programme
+> des Originals. Zum Spielen brauchst du **dein eigenes Originalspiel**; das mitgelieferte Menü holt die Daten daraus auf
+> deinen Rechner. Diese Daten bitte nicht weitergeben.
+
+## In drei Schritten spielen
+
+1. Dieses Repository herunterladen (**Code → Download ZIP**) und entpacken. Windows 10/11, 64 Bit, etwa 6 GB freier Platz.
+2. **`START.bat`** doppelklicken und **1 – Alles exportieren** wählen. Das Menü sucht das installierte Originalspiel oder
+   fragt nach dem Ordner.
+3. **3 – Spiel starten** wählen.
+
+Installiert werden muss nichts: Node.js und Godot lädt das Menü bei Bedarf von den offiziellen Seiten, prüft die
+Prüfsumme und legt beides portabel in `tools/portable` ab. Der Originalordner wird nur gelesen. Bricht der Export ab, macht
+ein neuer Start an derselben Stelle weiter.
+
+Getestet mit einer Windows-Fassung des Spiels. Der Export prüft die Quelldateien; eine abweichende Ausgabe kann er deshalb
+ablehnen.
+
+## Classic oder Modified
+
+Unter **Optionen → Spielversion** wählst du, wie du spielen willst:
+
+| | Classic | Modified |
+|---|---|---|
+| Fahrphysik, Waffen, Gegner, Strecken, Abenteuer | wie im Original | wie im Original |
+| Grafik | Beleuchtung und Oberflächen wie 2001 | echte Sonne mit Schatten, glänzende Steine, Wasser mit Spiegelung, Dunst, Leuchten |
+| Eigene Autos | bis 35 Steine, nur Aussehen | bis 60 Steine; Gewicht und Teile verändern das Fahrverhalten |
+| Splitscreen | 2 Computergegner | 0 bis 6 Computergegner, eigene Zusatzstrecke |
+| Realistische Antriebe | – | wahlweise |
+
+## Umfang
+
+- **Abenteuer** von Sandy Bay über Dino Island, Mars und Arctic bis Xalax, mit Herausforderern, Bossen, Filmen und Abspann
+- **Welten frei erkunden:** goldene Steine, Bonusspiele, Leute ansprechen, Sprungpunkte
+- **Alle 23 Strecken**, Einzelrennen, Zeitrennen mit Bestzeiten, Liga und Kampf
+- **Splitscreen** für 1 bis 4 Spieler
+- **Auto- und Figurenbaukasten**
+- Alle Waffen und Extras, Steinverlust bei Treffern, Boxen, Wiederholung nach dem Rennen
+
+Noch nicht enthalten: Netzwerkspiel und Abenteuer zu mehreren.
+
+## Quality of Life
+
+- Spielversion **Classic / Modified** jederzeit umschaltbar
+- Grafikstufen von Niedrig bis Ultra, Breitbild, Vollbild, Renderskalierung, Kantenglättung; Originaltexturen in
+  vierfacher Auflösung
+- Computergegner im Splitscreen wählbar, bis zu vier Spieler, Tastatur und Controller gemischt
+- Tasten für alle vier Spieler frei belegbar, Vibration
+- Spielstände werden vor „Neues Spiel“ gesichert (bis zu drei Sicherungen)
+- Autobaukasten mit Rückgängig, Vorlagen, mehr Steinen, Gewicht und Teilen für Motor, Reifen und Schild
+- Pausemenü, Neustart per Taste, wählbare Ansicht, Fotofunktion
+
+## Steuerung
+
+| | Gas | Rückwärts | Links / Rechts | Bremse | Feuer | Turbo | Umsehen |
+|---|---|---|---|---|---|---|---|
+| Spieler 1 | W | S | A / D | Leertaste | E | Umschalt | Q |
+| Spieler 2 | ↑ | ↓ | ← / → | Num 0 | Num 1 | Num Enter | Num 2 |
+| Spieler 3 | I | K | J / L | N | U | M | O |
+| Spieler 4 | Num 8 | Num 5 | Num 4 / 6 | Num + | Num 7 | Num - | Num 9 |
+
+Controller: rechter Trigger Gas, linker Trigger Bremse, Stick lenken, A Gas, X rückwärts, B Feuer, LB Turbo, Y umsehen.
+Esc Pause · F2 Ansicht · F5 Neustart · F10 Foto. Alles änderbar unter **Optionen → Steuerung**.
+
+## Voraussetzungen
+
+Für den Look „Modified“ eine Grafikkarte mit Vulkan oder Direct3D 12. Auf schwächeren Rechnern hilft eine niedrigere
+Grafikstufe oder der Start mit `--rendering-method gl_compatibility`.
+
+## Haftungsausschluss und Rechteinhaber
+
+Dies ist ein **unabhängiges, nicht kommerzielles Fanprojekt**. Es steht in keiner Verbindung zur LEGO Gruppe, zu
+Attention to Detail oder zu anderen Rechteinhabern des Originalspiels und wird von ihnen weder unterstützt noch gebilligt.
+
+- **LEGO®** ist eine Marke der LEGO Gruppe. *LEGO Racers 2*, seine Figuren, Grafiken, Klänge und Musik gehören ihren
+  jeweiligen Rechteinhabern. Das Originalspiel wurde von Attention to Detail entwickelt und von LEGO Software veröffentlicht.
+- Der Programmcode ist neu geschrieben. Das Verhalten wurde durch Untersuchung des Originals nachgebildet, damit eigene
+  Originaldaten auf heutigen Rechnern nutzbar bleiben.
+- Benutzung auf eigene Gefahr, ohne jede Gewährleistung.
+
+**Rechteinhaber:** Bei Bedenken zu Inhalten oder zum Projekt bitte ein
+[Issue](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues) öffnen. Beanstandete Inhalte werden geprüft
+und entfernt.
+
+[Godot Engine](https://godotengine.org/license) und [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) stehen unter ihren
+eigenen Lizenzen und sind nicht Teil dieses Repositorys. Das Projekt entsteht mit Unterstützung durch KI-Werkzeuge.
+
+---
+
+<a id="english"></a>
+# 🇬🇧 English
+
+**An unofficial fan rebuild of *LEGO Racers 2* (2001) in the free engine [Godot 4](https://godotengine.org/).**
+
+> ⚠️ **This repository contains no original files.** No models, textures, sounds, music, texts or programs of the original.
+> To play you need **your own copy of the original game**; the included menu gets the data from it onto your computer.
+> Please do not pass that data on.
+
+## Play in three steps
+
+1. Download this repository (**Code → Download ZIP**) and unpack it. Windows 10/11, 64 bit, about 6 GB of free space.
+2. Double-click **`START.bat`** and choose **1 – Export everything**. The menu looks for the installed original game or asks
+   for its folder.
+3. Choose **3 – Start the game**.
+
+Nothing has to be installed: when needed, the menu downloads Node.js and Godot from their official sites, verifies the
+checksum and keeps both portable in `tools/portable`. The original folder is only read. If the export stops, starting it again
+continues at the same place.
+
+Tested with one Windows release of the game. The export verifies the source files, so it may refuse a different release.
+
+## Classic or Modified
+
+Under **Options → Spielversion** (game version) you choose how to play:
+
+| | Classic | Modified |
+|---|---|---|
+| Car physics, weapons, opponents, tracks, adventure | as in the original | as in the original |
+| Graphics | lighting and surfaces as in 2001 | real sun with shadows, glossy bricks, reflecting water, haze, glow |
+| Own cars | up to 35 bricks, looks only | up to 60 bricks; weight and parts change the handling |
+| Splitscreen | 2 computer opponents | 0 to 6 computer opponents, an extra track |
+| Realistic drivetrains | – | optional |
+
+## What is in it
+
+- **Adventure** from Sandy Bay through Dino Island, Mars and Arctic to Xalax, with challengers, bosses, films and credits
+- **Explore the worlds freely:** golden bricks, bonus games, people to talk to, jump points
+- **All 23 tracks**, single races, time attack with best times, league and battle
+- **Splitscreen** for 1 to 4 players
+- **Car and figure builder**
+- All weapons and pickups, bricks lost on hits, pits, replay after the race
+
+Not included yet: network play and a shared adventure. Menu texts added by this project are German for now.
+
+## Quality of life
+
+- Game version **Classic / Modified**, switchable at any time
+- Graphics levels from low to ultra, wide screen, full screen, render scale, anti-aliasing; original textures at four
+  times the resolution
+- Selectable number of computer opponents in splitscreen, up to four players, keyboard and controllers mixed
+- Free key bindings for all four players, vibration
+- Saves are backed up before a new game (up to three backups)
+- Car builder with undo, templates, more bricks, weight and parts for engine, tyres and shield
+- Pause menu, restart key, selectable view, photo key
+
+## Controls
+
+| | Accelerate | Reverse | Left / right | Brake | Fire | Turbo | Look back |
+|---|---|---|---|---|---|---|---|
+| Player 1 | W | S | A / D | Space | E | Shift | Q |
+| Player 2 | ↑ | ↓ | ← / → | Num 0 | Num 1 | Num Enter | Num 2 |
+| Player 3 | I | K | J / L | N | U | M | O |
+| Player 4 | Num 8 | Num 5 | Num 4 / 6 | Num + | Num 7 | Num - | Num 9 |
+
+Controller: right trigger accelerate, left trigger brake, stick steer, A accelerate, X reverse, B fire, LB turbo, Y look back.
+Esc pause · F2 view · F5 restart · F10 photo. Everything can be changed under **Options → Controls**.
+
+## Requirements
+
+The look "Modified" needs a graphics card with Vulkan or Direct3D 12. On weaker computers choose a lower graphics level or
+start with `--rendering-method gl_compatibility`.
+
+## Disclaimer and rights holders
+
+This is an **independent, non-commercial fan project**. It is not affiliated with, supported or endorsed by the LEGO Group,
+Attention to Detail or any other rights holder of the original game.
+
+- **LEGO®** is a trademark of the LEGO Group. *LEGO Racers 2*, its characters, graphics, sounds and music belong to their
+  respective rights holders. The original game was developed by Attention to Detail and published by LEGO Software.
+- The program code is newly written. Its behaviour was modelled by studying the original, so that your own original data stays
+  usable on today's computers.
+- Use at your own risk, without any warranty.
+
+**Rights holders:** if you have concerns about any content or the project, please open an
+[issue](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues). Contested content will be reviewed and removed.
+
+[Godot Engine](https://godotengine.org/license) and [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) are covered by their
+own licenses and are not part of this repository. The project is made with the help of AI tools.

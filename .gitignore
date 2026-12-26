@@ -1,0 +1,8 @@
+.godot/
+*.import
+work/
+builds/
+tools/portable/
+assets/imported_private/
+assets/original/
+orig_cache/

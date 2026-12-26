@@ -1,0 +1,134 @@
+# Verify suite for ui/original_menu.gd.
+# Run: godot --path . -s res://ui/verify_original_menu.gd [-- --screenshot=work/x.png]
+# Marker: ORIGINAL_MENU_CHECKS=<n> FAILURES=0
+extends SceneTree
+
+const MenuScene: PackedScene = preload("res://ui/original_menu.tscn")
+
+var checks: int = 0
+var failures: int = 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _press(menu: Control, action: StringName) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	menu._handle(event)
+
+
+func _run() -> void:
+	var screenshot_path: String = ""
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--screenshot="):
+			screenshot_path = argument.substr(13)
+	var menu: Control = MenuScene.instantiate()
+	menu.launch_enabled = false
+	menu.quit_on_exit = false
+	root.add_child(menu)
+	await process_frame
+	var a = menu.assets
+	check(a.has_strings() and a.strings_language == "ger", "original German strings loaded from lego-strings-v1")
+	check(menu.screen == "title" and menu.visible_labels() == [a.text("ONEPLAYER"), a.text("MULTIPLAYER"), a.text("OPTIONS"), a.text("EXIT"), "Rebuild-Menü"], "title entries use original strings")
+	check(menu.visible_labels()[0] == "Ein Spieler" and menu.visible_labels()[1] == "Zwei spieler", "title labels are the literal original German text")
+	check(not menu.visible_labels().any(func(label: String) -> bool: return label.begins_with("[")), "no missing string keys on title")
+	for key: String in ["background", "box", "box_selected", "one_player", "two_player"]:
+		check(menu.assets.texture(menu.TEX[key]) != null, "original texture loads: " + key)
+	var bg_report: Dictionary = a.texture_report.get(menu.TEX.background, {})
+	check(str(bg_report.get("bundle", "")) == "frontend-textures-v1" and str(bg_report.get("file", "")).begins_with("../original-textures-upscaled-v1/pixels/"), "background comes from the 4x upscaled pixels (frontend subset)")
+	check(menu.get_node("MenuColumn/Footer").text.contains("Enter"), "footer resolves UDS_XC_TB with original PC button name")
+
+	# 1 Player = source state 2.
+	_press(menu, &"ui_accept")
+	check(menu.screen == "one_player", "ui_accept on 1 Player opens state-2 screen")
+	check(menu.header_text() == a.text("ONEPLAYER"), "state-2 header is ONEPLAYER (ordinal 100)")
+	check(menu.visible_labels() == [a.text("ADVENTURE"), a.text("ARCADE"), a.text("BESTTIMES"), a.text("TIMEATTACK"), a.text("BONUSGAME"), a.text("EXIT")], "state-2 entries follow source text order 103,104,105,106,321,6")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "adventure" and menu.visible_labels() == [a.text("NEWADVGAME"), a.text("LOADADVGAME")], "Adventure opens New/Load Adventure")
+	check(menu.confirm().get("kind") == "enter_name" and is_instance_valid(menu.name_entry), "New Adventure asks for the name first")
+	menu.name_entry.confirm()
+	var story: Dictionary = menu.last_action
+	check(story.get("kind") == "story" and story.get("scene") == "res://ui/sandy_adventure_hub.tscn", "New Adventure starts the Sandy story hub")
+	menu.selected = 1
+	menu.confirm()
+	check(menu.screen == "load" and menu.visible_labels().back() == a.text("EXIT"), "Load Adventure opens the load list ending with EXIT")
+	_press(menu, &"ui_cancel")
+	check(menu.screen == "adventure", "cancel leaves the load list")
+	_press(menu, &"ui_cancel")
+	check(menu.screen == "one_player" and menu.selected == 0, "ui_cancel returns to state 2 and keeps selection")
+	_press(menu, &"ui_down")
+	_press(menu, &"ui_down")
+	# Since 18.11.2026 Best Times is built: it opens the world choice.
+	var best: Dictionary = menu.confirm()
+	check(best.get("kind") == "screen" and menu.screen == "world" and best.get("best_times", false), "Best Times opens the world choice")
+	_press(menu, &"ui_cancel")
+	_press(menu, &"ui_up")
+	_press(menu, &"ui_up")
+	_press(menu, &"ui_up")
+	check(menu.selected == 5, "ui_up wraps to EXIT")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "title", "EXIT in state 2 goes back to the title")
+
+	# 2 Player = source state 19 -> Arcade -> Sandy Bay -> Track.
+	_press(menu, &"ui_down")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "two_player" and menu.header_text() == a.text("SPLITSCREEN"), "2 Player opens state 19 with SPLITSCREEN header (ordinal 117)")
+	check(menu.visible_labels() == [a.text("ARCADE"), a.text("LEAGUE"), a.text("BATTLE"), a.text("EXIT")], "state-19 entries follow source order 104,120,121,6")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "world" and menu.humans == 2, "splitscreen Arcade opens world choice for two humans")
+	check(menu.visible_labels()[0] == a.text("WRLD_SANDY"), "first world is Sandy Bay")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "track", "Sandy Bay opens the track choice")
+	check(menu.visible_labels() == [a.text("TRK_NM_SAN1"), a.text("TRK_NM_SAN2"), a.text("TRK_NM_SAN3"), a.text("TRK_NM_SAN4")], "tracks 1-4 carry the original Sandy track names")
+	for track: int in [1, 2, 3, 4]:
+		menu.selected = track - 1
+		# The laps menu 0x1d follows the track choice, the cursor on the track's own number (0x53EE64).
+		var laps: int = [2, 3, 3, 3][track - 1]
+		menu.confirm()
+		check(menu.screen == "laps" and menu.selected == laps - 1, "track %d opens the laps menu on %d laps" % [track, laps])
+		menu.confirm()
+		check(menu.screen == "opponents" and menu.selected == (2 if track == 1 else [0, 6, 3][track - 2]), "track %d asks for the computer opponents, the cursor on the last choice" % track)
+		menu.back()
+		check(menu.screen == "laps", "back leads to the laps")
+		menu.confirm()
+		var count: int = [0, 6, 3, 2][track - 1]
+		menu.selected = count
+		var race: Dictionary = menu.confirm()
+		check(menu.screen == "track" and race.get("config", {}).get("ai") == count, "track %d starts with %d computer opponents" % [track, count])
+		var config: Dictionary = race.get("config", {})
+		check(race.get("kind") == "race" and config.get("humans") == 2 and config.get("track") == track and config.get("laps") == laps and config.has("ai"), "track %d builds lr2_race_config for 2-player splitscreen" % track)
+		check(race.get("scene") == "res://gameplay/original_track_race.tscn", "track %d targets original_track_race.tscn" % track)
+	# "Classic" leaves out what this rebuild adds: no question for opponents.
+	menu.GraphicsSettings._cached = menu.GraphicsSettings.sanitize({"style": 0})
+	menu.selected = 1
+	menu.confirm()
+	var classic: Dictionary = menu.confirm()
+	check(menu.screen == "track" and classic.get("config", {}).get("ai") == 2, "Classic starts with the four cars of the original")
+	menu.GraphicsSettings._cached = {}
+	check(menu.assets.texture(menu.LoadingScreen.quarters("sandy")[1]) != null, "Sandy loading screen MIP loads")
+
+	if not screenshot_path.is_empty():
+		_press(menu, &"ui_cancel")
+		_press(menu, &"ui_cancel")
+		_press(menu, &"ui_cancel")
+		menu.selected = 1
+		menu._render_selection()
+		for _i in range(8):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image: Image = root.get_viewport().get_texture().get_image()
+		var absolute: String = ProjectSettings.globalize_path("res://").path_join(screenshot_path)
+		check(image != null and image.save_png(absolute) == OK, "screenshot saved to " + screenshot_path)
+	print("ORIGINAL_MENU_CHECKS=%d FAILURES=%d" % [checks, failures])
+	quit(0 if failures == 0 else 1)
+
+
+func check(condition: bool, label: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		push_error("FAIL: " + label)
+		print("FAIL: " + label)
