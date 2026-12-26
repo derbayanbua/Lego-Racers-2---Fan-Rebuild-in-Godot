@@ -91,6 +91,11 @@ func _run_track(world: String, track: int) -> void:
 	human.vehicle.process_mode = Node.PROCESS_MODE_DISABLED
 	var best: Dictionary = {}
 	check(node.start_signal.lamp_count() == 3, "%s: three start lights" % tag)
+	var gates: int = node.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool:
+		return m.mesh != null and range(m.mesh.get_surface_count()).any(func(s: int) -> bool:
+			var material: Material = m.mesh.surface_get_material(s)
+			return material != null and material.resource_name == "startlight3.tga#1")).size()
+	check(gates == 1, "%s: the start gate stands there once (%d)" % [tag, gates])
 	for _f: int in range(drive_frames + int((node.race_countdown_seconds - 3.0) * 60.0)): # 12 s of driving
 		await physics_frame
 		for p: Dictionary in node.players:

@@ -237,7 +237,7 @@ export async function importCars(extractRoot, outDir) {
   const table = parseUniqueBricks(listBytes.toString('latin1'));
   const bricks = [];
   for (const [id, t] of table.entries()) {
-    const gltf = gltfOf.get(('GAME DATA/' + t.md2.replace(/^game data\//i, '')).toUpperCase() || null;
+    const gltf = gltfOf.get(('GAME DATA/' + t.md2.replace(/^game data\//i, '')).toUpperCase()) || null;
     const bcdRel = t.md2.replace(/\.md2$/i, '.BCD');
     const bcdAbs = await findCI(extractRoot, bcdRel);
     let bcd = null;
@@ -256,7 +256,7 @@ export async function importCars(extractRoot, outDir) {
   const brickGltf = id => {
     if (!gltfCache.has(id)) {
       const rel = typeof id === 'string' && id.startsWith('wheel:')
-        ? gltfOf.get(('GAME DATA/' + id.slice(6).replace(/^game data\//i, '')).toUpperCase()
+        ? gltfOf.get(('GAME DATA/' + id.slice(6).replace(/^game data\//i, '')).toUpperCase())
         : bricks[id].gltf;
       if (!rel) throw Error('Kein glTF fuer ' + id);
       gltfCache.set(id, {gltfPath: rel, json: JSON.parse(require_(path.join(modelBundle, rel)))});

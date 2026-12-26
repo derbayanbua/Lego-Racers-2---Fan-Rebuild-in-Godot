@@ -338,6 +338,9 @@ func _place_gate_models() -> int:
 		if path.to_upper().contains("START_LIGHTS") and not is_battle() and not is_bonus():
 			start_signal.add_gate(node)
 		placed += 1
+	for model: Variant in cache.values():
+		if model != null:
+			(model as Node).free()
 	return placed
 
 

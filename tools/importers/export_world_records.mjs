@@ -178,7 +178,7 @@ export async function exportWorldRecords(extractRoot, objectsBundle, {modelsBund
           // der Spielcodeseite fuer native-item-audio-v2). Aufgeloest auf sounds-v1.
           const aif = norm.replace(/\.vag$/i, '.AIF').toUpperCase();
           o.sound_source = files.get(aif) || null;
-          o.wav = o.sound_source ? (wavOf.get(o.sound_source.replace(/^GAME DATA\/SOUNDS\//i, '').toUpperCase() || null) : null;
+          o.wav = o.sound_source ? (wavOf.get(o.sound_source.replace(/^GAME DATA\/SOUNDS\//i, '').toUpperCase()) || null) : null;
         }
         else if (ext === 'TGA') { const e = texOf.get(norm.replace(/\.tga$/i, '.MIP').toUpperCase()) || texOf.get(norm.toUpperCase()); o.texture = e ? e.id : null; }
         else if (ext) { const real = files.get(norm.toUpperCase()); o.exists = Boolean(real); if (real) keepRaw.set(real.toUpperCase(), real); }

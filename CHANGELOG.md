@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (in Vorbereitung / in preparation)
+## 1.0.0 (26.12.2026)
 
 **DE**
 - **Erste öffentliche Fassung.** Das Repository enthält keine Originaldateien.
@@ -8,7 +8,10 @@
   startet das Spiel.
 - **Spielversion Classic / Modified:** Classic bleibt so nah wie möglich am Original, Modified bringt die Verbesserungen.
 - **Neue Grafik (Modified):** Sonne mit Schatten, glänzende Steine, Boden mit Struktur, Wasser mit Spiegelung, Dunst und
-  Leuchten; je nach Grafikstufe Umgebungsverdeckung, Spiegelungen und indirektes Licht.
+  Leuchten; je nach Grafikstufe Umgebungsverdeckung, Spiegelungen und indirektes Licht. Dunst, Umgebungslicht und
+  Spiegelungen richten sich nach dem Himmel der jeweiligen Welt.
+- **Startampel:** stand in vier Welten doppelt und flimmerte; jetzt ist sie sauber zu sehen.
+- **Beenden:** Das Spiel stürzt beim Verlassen nach einem Rennen nicht mehr ab.
 - **Autobaukasten:** Gewicht, Motor, Reifen und Schild wirken wieder auf Tempo, Beschleunigung und Bremsweg, genau so
   stark, wie der Baukasten es anzeigt.
 
@@ -18,7 +21,10 @@
   portable versions and starts the game.
 - **Game version Classic / Modified:** Classic stays as close to the original as possible, Modified adds the improvements.
 - **New graphics (Modified):** sun with shadows, glossy bricks, ground with structure, reflecting water, haze and glow;
-  depending on the graphics level ambient occlusion, reflections and indirect light.
+  depending on the graphics level ambient occlusion, reflections and indirect light. Haze, surrounding light and
+  reflections follow the sky of each world.
+- **Start lights:** stood twice in the same place in four worlds and flickered; now they show cleanly.
+- **Leaving the game:** no more crash when it is closed after a race.
 - **Car builder:** weight, engine, tyres and shield change speed, acceleration and braking again, exactly as much as the
   builder shows.
 

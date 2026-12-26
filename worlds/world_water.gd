@@ -224,7 +224,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 c = mix(texture(smoke, UV).rgb * tint, texture(droplet, UV).rgb, drop) * bright;
-	ALBEDO = OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? c : max(pow(c + (1.0 - min(c.r, min(c.g, c.b))) * 0.3, vec3(2.2)) - (1.0 - min(c.r, min(c.g, c.b))) * 0.0707, vec3(0.0)); // the big renderer adds in linear light: exact over a ground of 0.3
 	ALPHA = min(c.r, min(c.g, c.b));
 }
 """

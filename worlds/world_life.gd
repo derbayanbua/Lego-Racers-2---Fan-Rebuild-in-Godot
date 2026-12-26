@@ -82,7 +82,7 @@ void fragment() {
 	vec3 b = texture(glow, UV).rgb;
 	vec3 d = texture(flare, UV).rgb;
 	vec3 c = (kind < 0.5 ? a : (kind < 1.5 ? b : d)) * COLOR.rgb * bright;
-	ALBEDO = OUTPUT_IS_SRGB ? c : pow(c, vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? c : max(pow(c + (1.0 - min(c.r, min(c.g, c.b))) * 0.3, vec3(2.2)) - (1.0 - min(c.r, min(c.g, c.b))) * 0.0707, vec3(0.0)); // the big renderer adds in linear light: exact over a ground of 0.3
 	ALPHA = min(c.r, min(c.g, c.b));
 }
 """

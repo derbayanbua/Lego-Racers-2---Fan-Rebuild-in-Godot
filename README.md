@@ -2,11 +2,12 @@
 
 🇩🇪 [Deutsch](#deutsch) · 🇬🇧 [English](#english) · 📜 [Changelog](CHANGELOG.md)
 
-> 🚧 **Stand:** Der Quellstand ist online. Screenshots und das fertige Paket 1.0 folgen; die neue Grafik („Modified“)
-> wird noch abgestimmt.
->
-> 🚧 **Status:** The source is online. Screenshots and the finished 1.0 package will follow; the new graphics ("Modified")
-> are still being tuned.
+![Sandy Bay](docs/screenshots/sandy.jpg)
+
+| | |
+|---|---|
+| ![Dino Island](docs/screenshots/dino.jpg) | ![Mars](docs/screenshots/mars.jpg) |
+| ![Arctic](docs/screenshots/arctic.jpg) | ![Xalax](docs/screenshots/xalax.jpg) |
 
 ---
 
@@ -21,7 +22,8 @@
 
 ## In drei Schritten spielen
 
-1. Dieses Repository herunterladen (**Code → Download ZIP**) und entpacken. Windows 10/11, 64 Bit, etwa 6 GB freier Platz.
+1. Das fertige Paket unter [Releases](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/releases/latest) oder dieses
+   Repository (**Code → Download ZIP**) herunterladen und entpacken. Windows 10/11, 64 Bit, etwa 6 GB freier Platz.
 2. **`START.bat`** doppelklicken und **1 – Alles exportieren** wählen. Das Menü sucht das installierte Originalspiel oder
    fragt nach dem Ordner.
 3. **3 – Spiel starten** wählen.
@@ -93,6 +95,7 @@ Attention to Detail oder zu anderen Rechteinhabern des Originalspiels und wird v
   jeweiligen Rechteinhabern. Das Originalspiel wurde von Attention to Detail entwickelt und von LEGO Software veröffentlicht.
 - Der Programmcode ist neu geschrieben. Das Verhalten wurde durch Untersuchung des Originals nachgebildet, damit eigene
   Originaldaten auf heutigen Rechnern nutzbar bleiben.
+- Die Bilder in dieser Beschreibung zeigen das laufende Projekt mit Daten eines eigenen Originalspiels.
 - Benutzung auf eigene Gefahr, ohne jede Gewährleistung.
 
 **Rechteinhaber:** Bei Bedenken zu Inhalten oder zum Projekt bitte ein
@@ -115,7 +118,8 @@ eigenen Lizenzen und sind nicht Teil dieses Repositorys. Das Projekt entsteht mi
 
 ## Play in three steps
 
-1. Download this repository (**Code → Download ZIP**) and unpack it. Windows 10/11, 64 bit, about 6 GB of free space.
+1. Download the ready-made package from [Releases](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/releases/latest) or
+   this repository (**Code → Download ZIP**) and unpack it. Windows 10/11, 64 bit, about 6 GB of free space.
 2. Double-click **`START.bat`** and choose **1 – Export everything**. The menu looks for the installed original game or asks
    for its folder.
 3. Choose **3 – Start the game**.
@@ -186,6 +190,7 @@ Attention to Detail or any other rights holder of the original game.
   respective rights holders. The original game was developed by Attention to Detail and published by LEGO Software.
 - The program code is newly written. Its behaviour was modelled by studying the original, so that your own original data stays
   usable on today's computers.
+- The pictures in this description show the running project with data from an own copy of the original game.
 - Use at your own risk, without any warranty.
 
 **Rights holders:** if you have concerns about any content or the project, please open an

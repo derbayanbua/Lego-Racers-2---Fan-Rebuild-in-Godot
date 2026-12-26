@@ -241,7 +241,8 @@ static func _body(file: String) -> Dictionary:
 # The list of files stays, reading it takes long.
 static func release() -> void:
 	for body: Dictionary in _bodies.values():
-		body.scene.free()
+		if body.scene != null:
+			body.scene.free()
 	_bodies.clear()
 	_textures.clear()
 

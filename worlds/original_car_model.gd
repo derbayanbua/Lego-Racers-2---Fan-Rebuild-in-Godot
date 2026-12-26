@@ -198,6 +198,14 @@ static func _load_uv_rules() -> void:
 			_uv_rules[str(b.gltf)] = list
 
 
+static func release() -> void:
+	for proto: Variant in _protos.values():
+		if proto != null:
+			(proto as Node).free()
+	_protos.clear()
+	_uv_meshes.clear()
+
+
 # One brick model instance (cached prototype), or null.
 static func brick_node(models_root: String, gltf: String) -> Node3D:
 	var path: String = models_root + gltf

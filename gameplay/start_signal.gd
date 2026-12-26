@@ -27,7 +27,7 @@ func add_gate(gate: Node3D) -> void:
 	for mesh: MeshInstance3D in gate.find_children("*", "MeshInstance3D", true, false):
 		for surface: int in range(mesh.mesh.get_surface_count()):
 			var material: Material = mesh.get_active_material(surface)
-			var parts: PackedStringArray = material.resource_name.split("#") if material != null else PackedStringArray(
+			var parts: PackedStringArray = material.resource_name.split("#") if material != null else PackedStringArray()
 			if parts.size() == 2 and parts[1] in ["1", "2", "3"]:
 				var lamp: ShaderMaterial = material.duplicate() # only their own light
 				mesh.set_surface_override_material(surface, lamp)

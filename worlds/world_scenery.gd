@@ -127,6 +127,8 @@ static func build(parent: Node3D, objects_data: Dictionary, supervisor: String, 
 			var node: Node3D = proto.duplicate()
 			node.transform = xf
 			node.set_meta(&"lr2_record", str(p.get("name", "")))
+			if gate:
+				node.set_meta(&"lr2_gate", path)
 			root.add_child(node)
 			by_name[str(p.get("name", ""))] = node
 		else:

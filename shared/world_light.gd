@@ -7,8 +7,9 @@
 # 0x4EA690). Each world layer brings its own lights.
 #
 # All shaders read them from the global texture lr2_lights: column 0 = world
-# ambient + count, ground ambient, and sums of all suns for the improved look
-# (shared/world_look.gd): ambient, diffuse, ground ambient; then one column per light.
+# ambient + count, ground ambient, and for the improved look (shared/world_look.gd)
+# ambient of all suns, diffuse of the brightest + its number, ground ambient of all
+# suns; then one column per light.
 extends RefCounted
 
 const LH = preload("res://shared/lh_to_godot.gd")
@@ -168,14 +169,13 @@ static func _write() -> void:
 	_put(0, 0, ambient, count)
 	_put(0, 1, ground, 0.0)
 	var around := Vector3.ZERO
-	var direct := Vector3.ZERO
 	var sun: Dictionary = main_sun()
+	var direct: Vector3 = sun.get("diffuse", Vector3.ZERO)
 	for light: Dictionary in lights:
 		if light.kind == SUN:
 			around += light.ambient
-			direct += light.diffuse * maxf(light.at.dot(sun.at), 0.0)
 	_put(0, 2, ambient + around, 0.0)
-	_put(0, 3, direct, 0.0)
+	_put(0, 3, direct, lights.find(sun) + 1)
 	_put(0, 4, ground + around, 0.0)
 	for i: int in range(count):
 		var light: Dictionary = lights[i]

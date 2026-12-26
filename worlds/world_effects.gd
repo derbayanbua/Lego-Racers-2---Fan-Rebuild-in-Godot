@@ -115,7 +115,7 @@ void fragment() {
 	else if (blend == 3) { c.rgb *= c.a; c.a = 0.0; }
 	else if (blend == 6) { c.a = dot(c.rgb, vec3(0.3333)); c.rgb = vec3(0.0); }
 	else { c.a = 0.0; }
-	ALBEDO = OUTPUT_IS_SRGB ? c.rgb : pow(c.rgb, vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? c.rgb : max(pow(c.rgb + (1.0 - c.a) * 0.3, vec3(2.2)) - (1.0 - c.a) * 0.0707, vec3(0.0)); // the big renderer adds in linear light: exact over a ground of 0.3
 	ALPHA = c.a;
 }
 """
@@ -494,6 +494,9 @@ func _add_sky(r: Dictionary, _b: PackedByteArray) -> void:
 			material.render_priority = -128
 			mesh.set_surface_override_material(s, material)
 	_fx.add_child(model)
+	var surroundings: Node = race.get_node_or_null("Surroundings") if race != null else null
+	if surroundings != null:
+		preload("res://shared/world_look.gd").tone(surroundings.environment, model)
 
 
 func _add_clouds(_r: Dictionary, b: PackedByteArray) -> void:

@@ -102,6 +102,14 @@ func _build_track() -> Dictionary:
 		"ai_loop_repaired": ai_loop_repaired, "original": true}
 
 
+# The scenery has placed the gates already, only the start lights need their switch.
+func _place_gate_models() -> int:
+	for gate: Node in region.get_node("OriginalScenery").get_children():
+		if str(gate.get_meta(&"lr2_gate", "")).to_upper().contains("START_LIGHTS") and not is_battle() and not is_bonus():
+			start_signal.add_gate(gate)
+	return gate_objects
+
+
 # cSpinner and cPatch records of this world (records.json), see worlds/world_spinner.gd.
 var spinners: int = 0
 var world_records: Array = []

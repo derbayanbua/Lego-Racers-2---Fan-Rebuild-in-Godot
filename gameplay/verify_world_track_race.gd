@@ -202,7 +202,7 @@ func _check_live(world: String, track: int) -> void:
 			for player: Dictionary in node.players:
 				if not player.human:
 					var vv = player.vehicle
-					print("TRACE f=%d #%d pos=%s vel=%s floor=%s wall=%s up=%s" % [frame, player.index, str(vv.global_position.round(), str(vv.velocity.round(), str(vv.is_on_floor(), str(vv.is_on_wall(), str(vv.global_transform.basis.y.round()])
+					print("TRACE f=%d #%d pos=%s vel=%s floor=%s wall=%s up=%s" % [frame, player.index, str(vv.global_position.round()), str(vv.velocity.round()), str(vv.is_on_floor()), str(vv.is_on_wall()), str(vv.global_transform.basis.y.round())])
 					for ci: int in range(vv.get_slide_collision_count()):
 						var col = vv.get_slide_collision(ci)
 						var who = col.get_collider()

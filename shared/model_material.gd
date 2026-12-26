@@ -93,6 +93,7 @@ uniform vec2 box_size = vec2(1.0);
 varying vec3 full;
 varying vec3 own;
 varying vec3 lamps;
+varying vec3 day;
 varying vec2 at_picture;
 varying vec2 at_second;
 varying float fade;
@@ -115,6 +116,7 @@ void vertex() {
 	lr2_light(at, n, eye, 0.0, amb, dif, shine);
 	lamps = a * amb + d * dif;
 	full = a * texelFetch(lr2_lights, ivec2(0, 2), 0).rgb + d * texelFetch(lr2_lights, ivec2(0, 3), 0).rgb;
+	day = a * texelFetch(lr2_lights, ivec2(0, 2), 0).rgb + d * shine;
 	own = e;
 	//BAKED
 	full = min(full, vec3(1.0));
@@ -125,10 +127,12 @@ void fragment() {
 	//CUT
 	vec3 c = min(t.rgb + texture(second, at_second).rgb, vec3(1.0));
 	if (dot(NORMAL, VIEW) < -0.1) NORMAL = -NORMAL;
-	ALBEDO = lr2_linear(c * full);
-	EMISSION = lr2_linear(min(c * own, vec3(1.0))) * 1.6 + lr2_linear(clamp(c * lamps, 0.0, 1.0));
-	ROUGHNESS = power > 0.0 ? 0.28 : 0.85;
-	SPECULAR = power > 0.0 ? 0.5 : 0.25;
+	ALBEDO = lr2_out(c * full, OUTPUT_IS_SRGB);
+	EMISSION = lr2_out(min(c * own, vec3(1.0)), OUTPUT_IS_SRGB) * 1.25 + lr2_extra(c, day, lamps, OUTPUT_IS_SRGB);
+	float smooth_part = power > 0.0 ? clamp(max(specular.r, max(specular.g, specular.b)) * 1.5, 0.0, 1.0) : 0.0;
+	smooth_part *= smoothstep(0.02, 0.2, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b))); // rubber and shades stay dull
+	ROUGHNESS = mix(0.85, 0.3, smooth_part);
+	SPECULAR = mix(0.2, 0.5, smooth_part);
 	//ALPHA
 }
 """
@@ -249,7 +253,7 @@ static func _shader(look: Array) -> Shader:
 	var turned: String = CODE.substr(CODE.find("mat3 turned"), CODE.find("void vertex") - CODE.find("mat3 turned"))
 	shader.code = (FINE_CODE.replace("//TURNED", turned) if fine else CODE) \
 		.replace("//LIGHT", preload("res://shared/world_look.gd").lamps_only() if fine else Light.SHADER) \
-		.replace("//BAKED", "full += e;\n\town = vec3(0.0);" if look[2] else "") \
+		.replace("//BAKED", "full += e;\n\tday += e;\n\town = vec3(0.0);" if look[2] else "") \
 		.replace("//MODE", ", blend_add" if look[0] == 4 else "") \
 		.replace("//MOVE", ("e = COLOR.rgb;\n\t" if look[2] else "") + str(MOVES.get(look[4], ""))) \
 		.replace("//LAYER", layer) \

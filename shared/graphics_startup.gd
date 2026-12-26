@@ -25,6 +25,13 @@ func _ready() -> void:
 	Input.set_custom_mouse_cursor(pointer, Input.CURSOR_ARROW, Vector2(size) * Vector2(0.12, 0.06))
 
 
+# Loaded models that wait outside the scene have to go before the renderer does,
+# else the finished game crashes on leaving it.
+func _exit_tree() -> void:
+	load("res://worlds/original_car_model.gd").release()
+	load("res://gameplay/story/film_actor.gd").release()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode != KEY_F10 or not event.pressed or event.echo or GraphicsSettings.is_headless():
 		return

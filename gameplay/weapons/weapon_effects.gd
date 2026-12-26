@@ -116,7 +116,7 @@ void fragment() {
 	else if (blend == 6) { c = vec4(0.0, 0.0, 0.0, min(c.r, min(c.g, c.b))); } // darkens by the picture
 	else { c.rgb = vec3(0.0); }
 	// The original mixes display values, and so does the Compatibility renderer.
-	ALBEDO = OUTPUT_IS_SRGB ? c.rgb : pow(c.rgb, vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? c.rgb : max(pow(c.rgb + (1.0 - c.a) * 0.3, vec3(2.2)) - (1.0 - c.a) * 0.0707, vec3(0.0)); // the big renderer adds in linear light: exact over a ground of 0.3
 	ALPHA = c.a;
 }
 """
