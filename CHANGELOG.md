@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2 (28.12.2026)
+
+**DE**
+- **Engine:** Godot 4.7.2 statt 4.7.1. Die neue Version behebt einen Absturzfehler der Engine, der auch fertige Spiele
+  treffen konnte.
+- `START.bat` lädt für den Start aus dem Quellcode ebenfalls Godot 4.7.2.
+
+**EN**
+- **Engine:** Godot 4.7.2 instead of 4.7.1. The new version fixes an engine crash that could also hit finished games.
+- `START.bat` also downloads Godot 4.7.2 when the game is started from the source code.
+
 ## 1.0.1 (27.12.2026)
 
 **DE**

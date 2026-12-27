@@ -20,9 +20,9 @@ const stateFile = path.join(data, 'extract-state.json');
 const logFile = path.join(project, 'work/extract.log');
 const EXE = 'LEGO Racers 2.exe';
 const GODOT = {
-  exe: path.join(portable, 'godot/Godot_v4.7.1-stable_win64.exe'),
-  url: 'https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_win64.exe.zip',
-  sha256: 'c7a289051eaefb460b0106b60e9cd5bee0ef55fd102dcb2bed1eb356cf3d90a1',
+  exe: path.join(portable, 'godot/Godot_v4.7.2-stable_win64.exe'),
+  url: 'https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip',
+  sha256: '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953',
 };
 
 const TEXT = {
