@@ -20,6 +20,9 @@
 > des Originals. Zum Spielen brauchst du **dein eigenes Originalspiel**; das mitgelieferte Menü holt die Daten daraus auf
 > deinen Rechner. Diese Daten bitte nicht weitergeben.
 
+> 🐞 **Noch viele Fehler:** Das Spiel ist in Arbeit. Rechne mit Abstürzen, Grafikfehlern und Stellen, die sich anders
+> verhalten als im Original. Fehler bitte unter [Issues](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues) melden, am besten mit Grafikkarte, Welt und Strecke.
+
 ## In drei Schritten spielen
 
 1. Das fertige Paket unter [Releases](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/releases/latest) oder dieses
@@ -115,6 +118,9 @@ eigenen Lizenzen und sind nicht Teil dieses Repositorys. Das Projekt entsteht mi
 > ⚠️ **This repository contains no original files.** No models, textures, sounds, music, texts or programs of the original.
 > To play you need **your own copy of the original game**; the included menu gets the data from it onto your computer.
 > Please do not pass that data on.
+
+> 🐞 **Still many bugs:** the game is work in progress. Expect crashes, graphics errors and things that behave differently
+> from the original. Please report bugs under [Issues](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues), ideally with graphics card, world and track.
 
 ## Play in three steps
 
