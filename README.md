@@ -22,6 +22,8 @@
 
 > 🐞 **Noch viele Fehler:** Das Spiel ist in Arbeit. Rechne mit Abstürzen, Grafikfehlern und Stellen, die sich anders
 > verhalten als im Original. Fehler bitte unter [Issues](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues) melden, am besten mit Grafikkarte, Welt und Strecke.
+> Stürzt das Spiel ab, hilft oft **7 – Spiel abgesichert starten** in `START.bat`. Das Protokoll liegt unter
+> `%APPDATA%\Godot\app_userdata\LEGO Racers 2 - Private Rebuild\logs\godot.log`.
 
 ## In drei Schritten spielen
 
@@ -121,6 +123,8 @@ eigenen Lizenzen und sind nicht Teil dieses Repositorys. Das Projekt entsteht mi
 
 > 🐞 **Still many bugs:** the game is work in progress. Expect crashes, graphics errors and things that behave differently
 > from the original. Please report bugs under [Issues](https://github.com/derbayanbua/Lego-Racers-2---Fan-Rebuild-in-Godot/issues), ideally with graphics card, world and track.
+> If the game crashes, try **7 – Start the game in safe mode** in `START.bat`. The log is in
+> `%APPDATA%\Godot\app_userdata\LEGO Racers 2 - Private Rebuild\logs\godot.log`.
 
 ## Play in three steps
 

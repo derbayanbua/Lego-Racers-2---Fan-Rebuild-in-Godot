@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1 (27.12.2026)
+
+**DE**
+- **Grafiktreiber:** Das Spiel nutzt unter Windows jetzt Direct3D 12 statt Vulkan, das soll Abstürze vermeiden. Vulkan bleibt der Ersatz, wenn
+  die Grafikkarte kein Direct3D 12 kann.
+- **Abgesicherter Start:** neuer Punkt 7 in `START.bat`, startet mit einfacherer Grafik über OpenGL, falls das Spiel
+  abstürzt.
+- README: Hinweis auf bekannte Fehler und wo das Protokoll liegt.
+
+**EN**
+- **Graphics driver:** on Windows the game now uses Direct3D 12 instead of Vulkan, which should avoid crashes. Vulkan stays the fallback for graphics
+  cards without Direct3D 12.
+- **Safe start:** new entry 7 in `START.bat`, starts with simpler graphics over OpenGL if the game crashes.
+- README: note about known bugs and where to find the log.
+
 ## 1.0.0 (26.12.2026)
 
 **DE**

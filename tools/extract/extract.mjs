@@ -29,7 +29,7 @@ const TEXT = {
   de: {
     title: 'LEGO Racers 2 - Fan-Rebuild: Daten aus dem eigenen Originalspiel holen',
     source: 'Originalspiel', none: '(noch nicht gewählt)', state: 'Spieldaten', ready: 'vollständig', open: n => `${n} Schritte fehlen`,
-    menu: ['Alles exportieren', 'Ordner des Originalspiels wählen', 'Spiel starten', 'Spieldaten prüfen', 'Zwischendateien löschen (spart Platz)', 'English', 'Beenden'],
+    menu: ['Alles exportieren', 'Ordner des Originalspiels wählen', 'Spiel starten', 'Spieldaten prüfen', 'Zwischendateien löschen (spart Platz)', 'English', 'Spiel abgesichert starten (bei Abstürzen: einfachere Grafik über OpenGL)', 'Beenden'],
     ask: 'Auswahl: ', path: 'Ordner, in dem "LEGO Racers 2.exe" und GAMEDATA.GTC liegen: ',
     bad: m => `Das ist kein vollständiger Originalordner, es fehlt: ${m}`, space: g => `Zu wenig Platz: 6 GB werden gebraucht, frei sind ${g} GB.`,
     done: 'Fertig. Alle Daten sind da, das Spiel kann starten.', fail: s => `Abgebrochen bei "${s}". Einzelheiten: work/extract.log. Ein neuer Start macht dort weiter.`,
@@ -39,7 +39,7 @@ const TEXT = {
   en: {
     title: 'LEGO Racers 2 - fan rebuild: get the data from your own copy of the game',
     source: 'Original game', none: '(not chosen yet)', state: 'Game data', ready: 'complete', open: n => `${n} steps missing`,
-    menu: ['Export everything', 'Choose the folder of the original game', 'Start the game', 'Check the game data', 'Delete temporary files (saves space)', 'Deutsch', 'Quit'],
+    menu: ['Export everything', 'Choose the folder of the original game', 'Start the game', 'Check the game data', 'Delete temporary files (saves space)', 'Deutsch', 'Start the game in safe mode (if it crashes: simpler graphics with OpenGL)', 'Quit'],
     ask: 'Choice: ', path: 'Folder that holds "LEGO Racers 2.exe" and GAMEDATA.GTC: ',
     bad: m => `This is not a complete original folder, missing: ${m}`, space: g => `Not enough space: 6 GB are needed, ${g} GB are free.`,
     done: 'Done. All data is there, the game can start.', fail: s => `Stopped at "${s}". Details: work/extract.log. Starting again continues there.`,
@@ -173,10 +173,10 @@ function clean() {
 
 const wait = (exe, args) => new Promise((resolve, reject) => spawn(exe, args, {cwd: project, stdio: 'ignore'}).on('error', reject).on('close', resolve));
 
-async function play() {
+async function play(...options) {
   if (openSteps(readState()).length) return console.log(t.first);
   const game = path.join(project, 'LEGO-Racers-2.exe'); // the finished package; otherwise Godot runs the source
-  if (fs.existsSync(game)) return void spawn(game, [], {cwd: project, detached: true, stdio: 'ignore'}).unref();
+  if (fs.existsSync(game)) return void spawn(game, options, {cwd: project, detached: true, stdio: 'ignore'}).unref();
   if (!fs.existsSync(GODOT.exe)) {
     console.log(`${t.load} ${GODOT.url} (80 MB)`);
     const answer = await fetch(GODOT.url);
@@ -194,7 +194,7 @@ async function play() {
     console.log(t.prepare);
     await wait(GODOT.exe, ['--headless', '--path', project, '--import']);
   }
-  spawn(GODOT.exe, ['--path', project], {cwd: project, detached: true, stdio: 'ignore'}).unref();
+  spawn(GODOT.exe, ['--path', project, ...options], {cwd: project, detached: true, stdio: 'ignore'}).unref();
 }
 
 async function menu() {
@@ -218,6 +218,7 @@ async function menu() {
       if (choice === '3') await play();
       if (choice === '4') check();
       if (choice === '5') clean();
+      if (choice === '7') await play('--rendering-method', 'gl_compatibility');
       if (choice === '6') t = t === TEXT.de ? TEXT.en : TEXT.de;
     } catch (e) {
       log(String(e.stack || e));
