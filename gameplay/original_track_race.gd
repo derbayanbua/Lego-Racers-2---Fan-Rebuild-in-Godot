@@ -64,6 +64,7 @@ const Adventure = preload("res://progression/sandy_adventure.gd")
 var challenge_index: int = -1
 var _challenge_recorded: bool = false
 var _challenge_place: int = 99
+var _recorded: Dictionary = {} # what the island made of the result
 var _handed_off: bool = false
 
 
@@ -654,6 +655,15 @@ func _after_tick(delta: float) -> void:
 		return
 	_challenge_recorded = true
 	_challenge_place = mini(_challenge_place, best_human_place())
+	# At once, so that no way out of the result menu loses the next challenger.
+	var island = Adventure.new()
+	island.save_path = str(get_tree().root.get_meta(&"lr2_adventure_save_path", island.save_path))
+	island.load_saved()
+	var now: Dictionary = island.record_result(challenge_index, best_human_place())
+	island.save()
+	if _recorded.is_empty() or now.get("advanced", false):
+		_recorded = now
+	_recorded.won = _challenge_place == 1
 	# Adventure progress (FUN_00411b10: only a win counts).
 	var progress = preload("res://progression/game_progress.gd").new()
 	progress.load_file()
@@ -713,10 +723,20 @@ func hand_off_result() -> Dictionary:
 		return {"ok": false, "error": "not a challenge race or already handed off"}
 	_handed_off = true
 	var place: int = _challenge_place # the best of all tries
-	get_tree().root.set_meta(RESULT_META, {"challenge": challenge_index, "place": place})
 	ready_for_race = false
-	LoadingScreen.change.call_deferred(get_tree(), HUB_SCENE)
+	if bool(_race_config.get("driving", false)):
+		_drive_on()
+	else:
+		get_tree().root.set_meta(RESULT_META, {"challenge": challenge_index, "place": place, "recorded": _recorded})
+		LoadingScreen.change.call_deferred(get_tree(), HUB_SCENE)
 	return {"ok": true, "error": "", "won": place == 1, "place": place}
+
+
+# Back on the road beside the challenger, where the race began.
+func _drive_on() -> void:
+	get_tree().root.set_meta(RACE_CONFIG_META, Adventure.drive_config(mini(player_count, 2), Adventure.CHALLENGES[challenge_index].car))
+	if change_scenes:
+		LoadingScreen.change.call_deferred(get_tree(), SANDY_SCENE)
 
 
 # Escape inside a challenge returns to the island, not to the main menu; so
@@ -736,6 +756,9 @@ func return_to_main_menu() -> Dictionary:
 		return super.return_to_main_menu()
 	if challenge_index >= 0 and _challenge_recorded:
 		return hand_off_result()
+	if challenge_index >= 0 and bool(_race_config.get("driving", false)):
+		_drive_on()
+		return {"ok": true, "error": ""}
 	var changed: int = LoadingScreen.change(get_tree(), HUB_SCENE)
 	return {"ok": changed == OK, "error": "" if changed == OK else "scene change failed"}
 
@@ -1156,6 +1179,10 @@ func _world_number() -> int:
 
 
 func _result_lines() -> Array:
+	if challenge_index >= 0 and not _recorded.is_empty():
+		if not _recorded.won:
+			return ["Platz %d" % _challenge_place, "Nur Platz 1 schaltet weiter"]
+		return ["Platz 1", "Der nächste Herausforderer wartet"] if _recorded.get("advanced", false) and int(_recorded.stage) < Adventure.FINAL_STAGE else ["Platz 1"]
 	if league == null:
 		return []
 	return ["%s: %d" % [PlayerSettings.of(0).name, league.wins_p1], "%s: %d" % [PlayerSettings.of(1).name, league.wins_p2()]]
@@ -1289,6 +1316,10 @@ func _read_explore_start(data: Dictionary) -> Dictionary:
 		for entry: Dictionary in data.get("foyer_positions", []):
 			if str(entry.name).to_lower() == wanted:
 				return _start_beside(entry)
+		if wanted.begins_with("intro"): # places the short list of the world lacks
+			for record: Dictionary in read_records(str(WorldCache._resolve_bundle("world-objects-v1/sandy").get("root", ""))):
+				if str(record.name).to_lower() == wanted:
+					return _start_beside({"position": LH.arr(record.transform.position), "forward": LH.arr(record.transform.forward)})
 	return {"ok": false, "error": "Startplatz zum Erforschen fehlt"}
 
 

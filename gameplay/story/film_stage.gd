@@ -24,6 +24,8 @@ const PlayerFigure = preload("res://shared/player_figure.gd")
 const PlayerSettings = preload("res://shared/player_settings.gd")
 const FilmSpline = preload("res://gameplay/story/film_spline.gd")
 const WORLDS := {"SANDY ISLAND": "sandy", "ADVENTURERS": "dino", "ARCTIC": "arctic", "MARS": "mars", "CARCRAZE": "carcraze"}
+const INTRO_PLACES := {"intro2": {"sparky": "intro2_sparkypos"},
+	"intro3": {"workman2": "intro3_workman2pos", "postman": "intro3_postmanpos", "fireman": "intro3_firemanpos", "policeman": "intro3_policemanpos"}}
 const VIEW_ANGLE: float = 100.0
 const FADE_TIME: float = 0.75
 const CAR_HEIGHT: float = 0.6 # [A] named places are hip high, the car model starts at its wheels
@@ -222,6 +224,11 @@ func begin(script) -> void:
 	var car: String = script.car_position.to_lower()
 	if _places.has(car):
 		_add_car(_places[car])
+	# Where the film before left the figures (positions of the stage table 0x530c9c).
+	for key: String in INTRO_PLACES.get(script.name.to_lower(), {}):
+		var place: String = INTRO_PLACES[script.name.to_lower()][key]
+		if _places.has(place):
+			_places[key] = _places[place]
 	for entry: Dictionary in script.actors:
 		_add_actor(entry)
 	for key: String in script.sounds:

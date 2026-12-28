@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.3 (28.12.2026)
+
+**DE**
+- **Autobaukasten neu gestaltet:** Palette mit Bild von jedem Stein, Suche und Farbwahl; Steine mit der Maus ziehen, sie
+  rasten auf oder neben dem Stein unter dem Zeiger ein. Gesetzte Steine lassen sich aufnehmen und versetzen. Dazu
+  Spiegelbau, Rückgängig und Wiederholen, feste Ansichten, eigener Autoname und alle Werte sofort sichtbar.
+  Tastatur und Gamepad gehen weiterhin.
+- **Anfang des Abenteuers wie im Original:** Nach der Einweisung fährst du selbst mit dem grünen Pfeil zu Sparky an den
+  Strand und zurück zum Rathaus. Vorher liefen die drei Filme einfach hintereinander ab.
+- **Sprechende Figuren:** In den Anfangsfilmen standen Sparky und die vier Herausforderer am falschen Platz und waren nicht zu
+  sehen. Auch Sparkys Hinweise im Autobaukasten erscheinen jetzt.
+- **Zweites Rennen:** Ein Sieg wird sofort beim Zieleinlauf gespeichert und schaltet den nächsten Herausforderer frei. Das
+  Ergebnismenü sagt, dass nur Platz 1 zählt. Danach geht die Fahrt beim Herausforderer weiter, der Pfeil zeigt zum nächsten.
+- **Menüs:** Der Eintrag unter der Maus wird hervorgehoben.
+- **Waffen genauer nach dem Original:** Corkscrew und Slizer haben ein festes Tempo und folgen dem Boden auch am Hang. Der
+  Bloodhound sucht sein Ziel beim Aufsammeln, steigt erst auf, folgt der Strecke und jagt auch bei zwei Autos das andere.
+  Die Schockwelle trifft alle anderen Fahrer. Eine neue Waffe gibt es erst, wenn die alte ausgewirkt hat.
+
+**EN**
+- **Redesigned car builder:** palette with a picture of every brick, search and colour choice; drag bricks with the mouse,
+  they snap on top of or beside the brick under the pointer. Placed bricks can be picked up and moved. Also mirrored
+  building, undo and redo, fixed views, your own car name and all values visible at once. Keyboard and gamepad still work.
+- **Start of the adventure as in the original:** after the lesson you drive to Sparky at the beach yourself, following the
+  green arrow, and back to the town hall. Before, the three films simply ran one after the other.
+- **Speaking characters:** in the first films Sparky and the four challengers stood in the wrong place and could not be seen.
+  Sparky's hints in the car builder now appear as well.
+- **Second race:** a win is saved right at the finish and opens the next challenger. The result menu says that only first
+  place counts. Afterwards the drive goes on beside the challenger, and the arrow leads to the next one.
+- **Menus:** the entry under the mouse is highlighted.
+- **Weapons closer to the original:** Corkscrew and Slizer have a fixed speed and follow the ground on slopes too. The
+  Bloodhound picks its target when collected, rises first, follows the track and also hunts the other car when there are only
+  two. The Shockwave hits every other driver. A new weapon can only be collected once the old one has worn off.
+
 ## 1.0.2 (28.12.2026)
 
 **DE**

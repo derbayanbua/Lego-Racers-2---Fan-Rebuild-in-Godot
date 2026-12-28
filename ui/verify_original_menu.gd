@@ -51,7 +51,10 @@ func _run() -> void:
 	check(menu.confirm().get("kind") == "enter_name" and is_instance_valid(menu.name_entry), "New Adventure asks for the name first")
 	menu.name_entry.confirm()
 	var story: Dictionary = menu.last_action
-	check(story.get("kind") == "story" and story.get("scene") == "res://ui/sandy_adventure_hub.tscn", "New Adventure starts the Sandy story hub")
+	check(story.get("kind") == "story" and story.get("scene") == "res://gameplay/story/story_scene.tscn", "New Adventure starts with the first film")
+	var over := InputEventMouseMotion.new()
+	menu._rows[1].gui_input.emit(over)
+	check(menu.selected == 1 and menu._rows[1].get_theme_stylebox("panel") == menu._box_selected_style, "the entry under the mouse is marked")
 	menu.selected = 1
 	menu.confirm()
 	check(menu.screen == "load" and menu.visible_labels().back() == a.text("EXIT"), "Load Adventure opens the load list ending with EXIT")

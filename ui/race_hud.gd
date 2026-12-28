@@ -429,7 +429,7 @@ func _draw_marks(player: Dictionary) -> void:
 	var state: Dictionary = race.weapons.states[index]
 	var camera: Camera3D = player.camera
 	if int(state.held) == Types.BLOODHOUND and float(state.ready) <= 0.0:
-		var target: int = race.weapons._bloodhound_target(index)
+		var target: int = int(state.target)
 		if target >= 0:
 			var place: int = race.place_of(target)
 			write("%s: %d%s" % [text_of("TARGETING"), place, suffix(place)], at(_get_shape("targeting")), 0.75)

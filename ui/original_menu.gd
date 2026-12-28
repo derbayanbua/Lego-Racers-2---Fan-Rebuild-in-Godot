@@ -778,7 +778,8 @@ func enter_name() -> Dictionary:
 
 
 func start_story(new_game: bool = true, restored: bool = false) -> Dictionary:
-	last_action = {"kind": "story", "scene": SANDY_ADVENTURE_SCENE_PATH, "new_game": new_game}
+	var scene: String = preload("res://gameplay/story/world_films.gd").STORY_SCENE if new_game else SANDY_ADVENTURE_SCENE_PATH
+	last_action = {"kind": "story", "scene": scene, "new_game": new_game}
 	launch_requested.emit(last_action.duplicate(true))
 	if not launch_enabled:
 		return last_action
@@ -792,11 +793,13 @@ func start_story(new_game: bool = true, restored: bool = false) -> Dictionary:
 		PlayerSettings.of(0).name = _progress().player_name
 		PlayerSettings.save()
 	_sync_island(new_game or restored)
-	if not ResourceLoader.exists(SANDY_ADVENTURE_SCENE_PATH):
+	if not ResourceLoader.exists(scene):
 		_status.text = "Das Abenteuer ist in diesem Build nicht enthalten."
 		last_action = {"kind": "story_failed", "error": "scene missing"}
 		return last_action
-	_change_scene_after_frame(SANDY_ADVENTURE_SCENE_PATH)
+	if new_game: # the first film, then the drive to Sparky
+		get_tree().root.set_meta(&"lr2_story_config", Adventure.intro_film(1))
+	_change_scene_after_frame(scene)
 	return last_action
 
 
@@ -1088,7 +1091,12 @@ func _button_hint(raw: String) -> String:
 
 
 func _on_row_input(event: InputEvent, index: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	_idle = 0.0
+	if event is InputEventMouseMotion and index != selected: # the entry under the mouse is the active one
+		selected = index
+		_render_selection()
+		_click("UPDOWN")
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		selected = index
 		_render_selection()
 		confirm()

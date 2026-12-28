@@ -25,17 +25,20 @@ const DEFAULT_SAVE_PATH: String = "user://sandy_adventure.json"
 const FINAL_STAGE: int = 7
 const FIRST_CHALLENGE_STAGE: int = 3
 
+# Stage n = the first n of them are over. Between them the player drives: from
+# Sparky's lesson to the beach, back to the town hall ($carposition, SP_INTRO5/6).
 const INTRO_SCRIPTS: Array[String] = ["INTRO1.TXT", "INTRO2.TXT", "INTRO3.TXT"]
+const INTRO_CARS: Array[String] = ["intro1_carpos", "intro1_carpos", "intro2_carpos"] # where the drive of a stage starts
 
 # Order = original challenger index (0 workman2, 1 postman, 2 fireman, 3 policeman).
 const CHALLENGES: Array[Dictionary] = [
-	{"id": "workman", "npc": "Bauarbeiter", "track": 1, "story": "WORKMAN_CHALLENGE",
+	{"id": "workman", "car": "wk2carpos", "npc": "Bauarbeiter", "track": 1, "story": "WORKMAN_CHALLENGE",
 		"challenge": "WORKMAN2CHALLENGE.TXT", "win": "WORKMAN2WIN.TXT", "lose": "WORKMAN2LOSE.TXT"},
-	{"id": "postman", "npc": "Postbote", "track": 2, "story": "POSTMAN_CHALLENGE",
+	{"id": "postman", "car": "postcarpos", "npc": "Postbote", "track": 2, "story": "POSTMAN_CHALLENGE",
 		"challenge": "POSTMANCHALLENGE.TXT", "win": "POSTMANWIN.TXT", "lose": "POSTMANLOSE.TXT"},
-	{"id": "fireman", "npc": "Feuerwehrmann", "track": 3, "story": "FIREMAN_CHALLENGE",
+	{"id": "fireman", "car": "firecarpos", "npc": "Feuerwehrmann", "track": 3, "story": "FIREMAN_CHALLENGE",
 		"challenge": "FIREMANCHALLENGE.TXT", "win": "FIREMANWIN.TXT", "lose": "FIREMANLOSE.TXT"},
-	{"id": "policeman", "npc": "Polizist", "track": 4, "story": "POLICEMAN_CHALLENGE",
+	{"id": "policeman", "car": "polcarpos", "npc": "Polizist", "track": 4, "story": "POLICEMAN_CHALLENGE",
 		"challenge": "POLICEMANCHALLENGE.TXT", "win": "POLICEMANWIN.TXT", "lose": "POLICEMANLOSE.TXT"},
 ]
 
@@ -93,15 +96,29 @@ func finish_intro() -> void:
 		stage = FIRST_CHALLENGE_STAGE
 
 
+# Free drive through Sandy Bay from a named place.
+static func drive_config(humans: int, start_at: String) -> Dictionary:
+	return load("res://gameplay/original_track_race.gd").explore_config(humans).merged({"start_at": start_at})
+
+
+# Story config of a new game: the first film, then the drive.
+static func intro_film(humans: int) -> Dictionary:
+	return {"scripts": [INTRO_SCRIPTS[0]], "folder": "SANDY ISLAND",
+		"player_name": preload("res://shared/player_settings.gd").of(0).name,
+		"next_scene": "res://gameplay/original_track_race.tscn",
+		"next_meta": {"name": "lr2_race_config", "value": drive_config(humans, INTRO_CARS[0])}}
+
+
 # Story config: the challenger's film, then the race against the full grid.
-static func challenge_film(index: int, humans: int) -> Dictionary:
+# driving = the challenger was met on the road, the race leads back there.
+static func challenge_film(index: int, humans: int, driving: bool = false) -> Dictionary:
 	return {
 		"scripts": [CHALLENGES[index].challenge],
 		"folder": "SANDY ISLAND",
 		"player_name": preload("res://shared/player_settings.gd").of(0).name,
 		"next_scene": "res://gameplay/original_track_race.tscn",
 		"next_meta": {"name": "lr2_race_config", "value": {"humans": humans, "ai": Rivals.opponents(0, int(CHALLENGES[index].track), humans, true),
-			"laps": Rivals.laps(0, int(CHALLENGES[index].track)), "track": int(CHALLENGES[index].track), "challenge": index}},
+			"laps": Rivals.laps(0, int(CHALLENGES[index].track)), "track": int(CHALLENGES[index].track), "challenge": index, "driving": driving}},
 	}
 
 

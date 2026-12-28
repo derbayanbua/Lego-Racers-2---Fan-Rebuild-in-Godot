@@ -208,7 +208,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_row_input(event: InputEvent, index: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseMotion and index != selected:
+		selected = index
+		_render()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		selected = index
 		_render()
 		confirm()

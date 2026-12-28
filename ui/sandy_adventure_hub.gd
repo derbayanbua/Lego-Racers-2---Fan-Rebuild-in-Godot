@@ -33,6 +33,11 @@ func _ready() -> void:
 		adventure.save_path = str(tree_root.get_meta(SAVE_PATH_META))
 	adventure.load_saved()
 	var changed: bool = false
+	var progress = preload("res://progression/game_progress.gd").new()
+	if not tree_root.has_meta(SAVE_PATH_META) and progress.load_file():
+		var reached: int = Adventure.stage_from_progress(progress)
+		changed = reached > adventure.stage # won races count, whatever way led here
+		adventure.stage = maxi(reached, adventure.stage)
 	if tree_root.has_meta(INTRO_DONE_META):
 		tree_root.remove_meta(INTRO_DONE_META)
 		adventure.finish_intro()
@@ -42,12 +47,13 @@ func _ready() -> void:
 		var result: Variant = tree_root.get_meta(RESULT_META)
 		tree_root.remove_meta(RESULT_META)
 		if typeof(result) == TYPE_DICTIONARY:
-			var recorded: Dictionary = adventure.record_result(int(result.get("challenge", -1)), int(result.get("place", 0)))
+			# The race has noted it already and says what came of it.
+			var recorded: Dictionary = result.recorded if result.has("recorded") else adventure.record_result(int(result.get("challenge", -1)), int(result.get("place", 0)))
 			if recorded.get("valid", false):
 				changed = true
-				result_text = "Gewonnen!" if recorded.won else "Diesmal nicht - versuch es nochmal."
+				result_text = "Gewonnen!" if recorded.won else "Platz %d. Erst ein Sieg (Platz 1) bringt den nächsten Herausforderer." % int(result.get("place", 0))
 				if recorded.advanced:
-					result_text += "  Der naechste Herausforderer wartet."
+					result_text += "  Der nächste Herausforderer wartet."
 	if changed:
 		adventure.save()
 	_build_ui(result_text)
@@ -92,7 +98,7 @@ func _build_ui(result_text: String) -> void:
 	_humans_option.item_selected.connect(func(index: int): humans = _humans_option.get_item_id(index))
 	setup.add_child(_humans_option)
 	if not adventure.intro_done():
-		column.add_child(_button("Geschichte beginnen", Color("8a5a1c"), start_intro))
+		column.add_child(_button("Geschichte beginnen" if adventure.stage == 0 else "Geschichte fortsetzen", Color("8a5a1c"), start_intro))
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 8)
 	column.add_child(_list)
@@ -192,7 +198,10 @@ func _button(text: String, colour: Color, action: Callable) -> Button:
 
 
 func start_intro() -> Dictionary:
-	get_tree().root.set_meta(STORY_META, {
+	if adventure.stage in [1, 2]: # on the way between two films
+		get_tree().root.set_meta(RACE_CONFIG_META, Adventure.drive_config(mini(humans, 2), Adventure.INTRO_CARS[adventure.stage]))
+		return _go(RACE_SCENE)
+	get_tree().root.set_meta(STORY_META, Adventure.intro_film(mini(humans, 2)) if adventure.stage == 0 else {
 		"scripts": Adventure.INTRO_SCRIPTS.duplicate(),
 		"folder": "SANDY ISLAND",
 		"player_name": preload("res://shared/player_settings.gd").of(0).name,

@@ -12,7 +12,10 @@
 # A speech bubble turns 3 above the figure a car could talk to (0x47ED20),
 # four pictures of 10 steps each.
 # [A] the button is "fire", the figures only move near a car, elsewhere
-# $sparkymenu opens the pause menu. INTRO2/3 stay with the island's own story.
+# $sparkymenu opens the pause menu.
+# A new game starts with a drive (stage 1 and 2 of progression/sandy_adventure.gd):
+# the arrow leads to Sparky at the beach (INTRO2) and back to the town hall
+# (INTRO3), where all four challengers stand; only then they take their places.
 extends Node3D
 
 const LH = preload("res://shared/lh_to_godot.gd")
@@ -35,6 +38,7 @@ var launched: Dictionary = {}
 var _world: String
 var _data: Dictionary
 var _records: Array
+var _layers
 var _places: Dictionary = {}
 var _down: Array = [true, true, true, true]
 var _word: String = ""
@@ -53,29 +57,52 @@ func setup(owner_race, world_id: String, data: Dictionary, records: Array, layer
 	strings.load_language("ger")
 	_word = strings.text("TALK")
 	add_child(bubble)
-	var island = Adventure.new()
-	island.load_saved()
-	_stage = island.stage
+	_layers = layers
 	var progress = preload("res://progression/game_progress.gd").new()
 	if progress.load_file() and int(progress.unlock_order.back()) > 0:
 		guided = int(progress.unlock_order.back())
-	for entry: Dictionary in data.get("foyer_positions", []):
-		var place: String = str(entry.name).to_lower()
-		if world_id == "sandy" and place.begins_with("default_") and place.ends_with("pos"):
-			_places[place.trim_prefix("default_").trim_suffix("pos")] = Stage._pose(entry)
-	for entry: Dictionary in data.get("minifigs", []):
+	_populate()
+
+
+# Puts everybody where the stage of the story wants them.
+func _populate() -> void:
+	for figure in figures.values():
+		figure.free()
+	figures.clear()
+	talkers.clear()
+	_places.clear()
+	var layers = _layers
+	var island = Adventure.new()
+	island.load_saved()
+	if _world == "sandy" and island.stage == 0: # the first film is over when the drive begins
+		island.stage = 1
+		island.save()
+	_stage = island.stage
+	var minifigs: Array = _data.get("minifigs", [])
+	if _world == "sandy":
+		var prefix: String = "intro3_" if _stage == 2 else "default_"
+		for record: Dictionary in _records:
+			var place: String = str(record.name).strip_edges().to_lower()
+			if record.has("transform") and place.begins_with(prefix) and place.ends_with("pos"):
+				_places[place.trim_prefix(prefix).trim_suffix("pos")] = Stage._raw_pose(record.transform)
+			elif record.has("transform") and _stage == 1 and place == "intro2_sparkypos":
+				_places.sparky = Stage._raw_pose(record.transform)
+		if _stage == 1:
+			minifigs = minifigs + [{"name": "sparky", "kind_u32_34": FilmActor.KINDS.find_key(FilmActor.NAMED.SPARKY)}]
+	for entry: Dictionary in minifigs:
 		var key: String = str(entry.name).strip_edges().to_lower()
-		if (layers != null and not layers.active(entry)) or (_places.has(key) and not island.intro_done()):
+		if (layers != null and key != "sparky" and not layers.active(entry)) \
+				or (_stage < 2 and _world == "sandy" and Adventure.CHALLENGES.any(func(c): return c.challenge.begins_with(key.to_upper() + "CHALLENGE"))):
 			continue
 		var figure = FilmActor.new()
 		if figure.build(key, str(FilmActor.KINDS.get(int(entry.kind_u32_34), "")), "cb_idle"):
 			add_child(figure)
-			figure.transform = _places.get(key, Stage._pose(entry))
+			figure.transform = _places[key] if _places.has(key) else Stage._pose(entry)
 			figure.advance(0.0)
 			figures[key] = figure
 		else:
 			figure.free()
-	for record: Dictionary in records:
+	for record: Dictionary in _records:
 		if str(record["class"]) == "cScriptTrigger" and (layers == null or layers.active(record)):
 			_read_trigger(Marshalls.base64_to_raw(str(record.payload_base64)))
 
@@ -87,7 +114,9 @@ func _exit_tree() -> void:
 func _read_trigger(b: PackedByteArray) -> void:
 	var radius: float = b.decode_float(64)
 	var file: String = _file(b, 68)
-	if radius < 1.0 or file.begins_with("INTRO"):
+	var waits: bool = _stage in [1, 2] and file == Adventure.INTRO_SCRIPTS[_stage]
+	if radius < 1.0 or file.begins_with("INTRO") and not waits \
+			or _stage < Adventure.FIRST_CHALLENGE_STAGE and Adventure.CHALLENGES.any(func(c): return c.challenge == file):
 		return
 	var script = CutsceneScript.new()
 	var folder: String = Films.FOLDERS[_world]
@@ -120,7 +149,7 @@ func guide() -> Dictionary:
 	if _world != "sandy" or film != null:
 		return {}
 	for talker: Dictionary in talkers:
-		if talker.challenge >= 0 and talker.challenge == _stage - Adventure.FIRST_CHALLENGE_STAGE \
+		if talker.file.begins_with("INTRO") or talker.challenge >= 0 and talker.challenge == _stage - Adventure.FIRST_CHALLENGE_STAGE \
 				or _stage >= Adventure.FINAL_STAGE and talker.script.hotspot == guided:
 			return {"position": talker.position, "normal": Vector3.UP, "radius": 0.0}
 	return {}
@@ -187,7 +216,7 @@ func _leave(to: Dictionary) -> void:
 	if to.has("world"):
 		Films.enter_world(get_tree(), to.world, race.player_count, {"scene": race.SANDY_SCENE, "race": to.back})
 	else:
-		get_tree().root.set_meta(&"lr2_story_config", Adventure.challenge_film(to.challenge, race.player_count))
+		get_tree().root.set_meta(&"lr2_story_config", Adventure.challenge_film(to.challenge, race.player_count, true))
 		race.LoadingScreen.change(get_tree(), Films.STORY_SCENE)
 
 
@@ -241,6 +270,12 @@ func _over(index: int) -> void:
 	get_tree().paused = false
 	race._menu_down = true # Escape that ended the talk must not open the pause
 	_down.fill(true)
+	if script != null and _stage in [1, 2] and script.name.to_lower() == ["intro2", "intro3"][_stage - 1]:
+		var island = Adventure.new()
+		island.load_saved()
+		island.stage = maxi(island.stage, _stage + 1)
+		island.save()
+		_populate()
 	if script != null and script.counts.has("$sparkymenu"):
 		race.open_pause()
 		if _world == "sandy" and _stage >= Adventure.FINAL_STAGE:

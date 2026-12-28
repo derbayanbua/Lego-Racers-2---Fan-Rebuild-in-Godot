@@ -8,6 +8,7 @@
 |---|---|
 | ![Dino Island](docs/screenshots/dino.jpg) | ![Mars](docs/screenshots/mars.jpg) |
 | ![Arctic](docs/screenshots/arctic.jpg) | ![Xalax](docs/screenshots/xalax.jpg) |
+| ![Beach / Strand](docs/screenshots/story.jpg) | ![Car builder / Autobaukasten](docs/screenshots/builder.jpg) |
 
 ---
 
@@ -71,7 +72,8 @@ Noch nicht enthalten: Netzwerkspiel und Abenteuer zu mehreren.
 - Computergegner im Splitscreen wählbar, bis zu vier Spieler, Tastatur und Controller gemischt
 - Tasten für alle vier Spieler frei belegbar, Vibration
 - Spielstände werden vor „Neues Spiel“ gesichert (bis zu drei Sicherungen)
-- Autobaukasten mit Rückgängig, Vorlagen, mehr Steinen, Gewicht und Teilen für Motor, Reifen und Schild
+- Autobaukasten mit Bildpalette, Suche, Farbwahl, Ziehen und Einrasten per Maus, Spiegelbau, Rückgängig/Wiederholen, mehr
+  Steinen, Gewicht und Teilen für Motor, Reifen und Schild
 - Pausemenü, Neustart per Taste, wählbare Ansicht, Fotofunktion
 
 ## Steuerung
@@ -171,7 +173,8 @@ Not included yet: network play and a shared adventure. Menu texts added by this 
 - Selectable number of computer opponents in splitscreen, up to four players, keyboard and controllers mixed
 - Free key bindings for all four players, vibration
 - Saves are backed up before a new game (up to three backups)
-- Car builder with undo, templates, more bricks, weight and parts for engine, tyres and shield
+- Car builder with picture palette, search, colour choice, drag and snap by mouse, mirrored building, undo/redo, more
+  bricks, weight and parts for engine, tyres and shield
 - Pause menu, restart key, selectable view, photo key
 
 ## Controls

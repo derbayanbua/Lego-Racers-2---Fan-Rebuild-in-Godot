@@ -10,7 +10,7 @@
 # (or a press of the fire key) until it is ready, holding and letting go of the
 # key steers Nemesis, Slizer, Corkscrew and Thunderball.
 # Rebuild assumptions [A]: pickup radius/respawn, contact radii,
-# flying weapons keep 0.9 above the ground, when the computer lets go of the key,
+# the Bloodhound keeps 0.9 above the ground, when the computer lets go of the key,
 # runners neither collect nor fire, sound attenuation.
 extends Node3D
 
@@ -41,12 +41,21 @@ const BLOODHOUND_ACCEL: float = 15.0      # [O] per second (FUN_00483110)
 const BLOODHOUND_LOCK_RANGE: float = 50.0 # [O] FUN_00482DE0
 const BLOODHOUND_HIT: float = 1.7320508   # [O] sqrt(3) (FUN_00483030)
 const BLOODHOUND_AIM_HEIGHT: float = 1.5  # [O] FUN_00483030
-const FLIGHT_SECONDS: float = 5.0         # [O] Corkscrew and Slizer (FUN_00484A60)
+const BLOODHOUND_RISE: float = 1.2        # [O] DAT_0053356C, over the car before it flies
+const BLOODHOUND_LIFT: float = 4.5        # [O] DAT_00533570, falls to 0 while it rises
+const BLOODHOUND_LINE_SECONDS: float = 2.0 # [O] DAT_0053358C, only then it may lock on
+const BLOODHOUND_SECONDS: float = 45.0    # [O] DAT_00533578
+const FLIGHT_SECONDS: float = 5.0         # [O] Corkscrew from the key press, Slizer from the launch
 const CORKSCREW_BUILD: float = 0.5        # [O] over the car, 2.0 + 0.1 per step up
-const CORKSCREW_SPEED: float = 50.0       # [O] on top of the car's velocity
+const CORKSCREW_RIDE: float = 0.6         # [O] 0x484F07, then the view may ride on it
+const CORKSCREW_SPEED: float = 50.0       # [O] added at the launch, then the speed it settles at
 const SLIZER_HOLD: float = 1.0            # [O] longest time on the car
-const SLIZER_SPEED: float = 80.0          # [O] on top of the car's velocity
-const SLIZER_RETURN: float = 10.0         # [O] per second back to the launch velocity
+const SLIZER_SPEED: float = 80.0          # [O] as above
+const SLIZER_BOUNCES: int = 50            # [O] 0x48C8C9, the last one ends it
+const FLIGHT_LOSS: float = 2.5            # [O] slower per second, for 4 s
+const FLIGHT_STEER: float = 10.0          # [O] per second towards the wanted velocity (0x4857B0, 0x48C740)
+const FLIGHT_HEIGHT: float = 1.2          # [O] over the ground (DAT_00530C5C, DAT_00533BCC)
+const FLIGHT_SENSOR: float = 10.0         # [O] DAT_00533BD0, ray from 2 above the weapon
 const FLIGHT_REACH: float = 1000.0        # [O]
 const SOURCE_STEP_RATE: float = 30.0      # [O] 0x49A690, fixed steps of the main loop
 const AI_FIRE_FALLBACK: float = 10.0      # [O] 0x532088
@@ -62,9 +71,6 @@ const WHIRL_PULL: float = 0.8           # [O] per step
 const WHIRL_GRIP: float = 0.05          # [O] per step
 const ICE_RADIUS: float = 5.0           # [O] DAT_0053374C
 const ICE_DEPTH: float = 7.0            # [O] FUN_00486510
-const SHOCK_RADIUS: float = 80.0        # [O] reach (FUN_0048ADA0)
-const SHOCK_DEAD_ZONE: float = 5.0      # [O] no effect closer than 5
-const SHOCK_PEAK: float = 20.0          # [O] strongest at 20
 const HIT_RADIUS: float = 2.2           # [A]
 
 const PlayerSettings = preload("res://shared/player_settings.gd")
@@ -131,7 +137,7 @@ func setup(owner_race: Node, rng_seed: int = -1) -> Dictionary:
 
 func _fresh_state() -> Dictionary:
 	return {"held": 0, "ready": 0.0, "fire_down": false, "ai_wait": -1.0, "ai_hold": 0.0, "stealth": 0.0, "stealth_loop": null,
-		"loot": 0, "hits_taken": 0, "fired": 0, "shield_flash": 0.0}
+		"loot": 0, "target": -1, "back_down": false, "hits_taken": 0, "fired": 0, "shield_flash": 0.0}
 
 
 func reset() -> void:
@@ -175,8 +181,10 @@ func tick(delta: float) -> void:
 			set_buttons(index, false)
 			continue
 		_tick_boss(index, delta)
-		if int(state.held) == 0 and int(state.loot) == 0:
+		if not _busy(index):
 			_try_collect(index)
+		if int(state.held) == Types.BLOODHOUND:
+			_aim(index)
 		if player.human and not race.is_demo():
 			if enable_input:
 				_poll_human(index)
@@ -207,9 +215,17 @@ func _shake_views() -> void:
 
 # What an unarmed driver may steer for.
 func pickups_for(index: int) -> Array:
-	if int(states[index].held) != 0 or int(states[index].loot) != 0:
+	if _busy(index):
 		return []
 	return pickups.filter(func(p): return p.respawn <= 0.0).map(func(p): return p.position)
+
+
+# [O] 0x490130: a weapon counts as his until it has left him (state 4). Nemesis,
+# Shockwave, Thunderball, Stealth and a waiting Slizer stay in state 5.
+func _busy(index: int) -> bool:
+	var state: Dictionary = states[index]
+	return int(state.held) != 0 or int(state.loot) != 0 or float(state.stealth) > 0.0 \
+			or effects.any(func(e): return int(e.owner) == index and (str(e.mode) in ["whirl", "shock", "ball"] or int(e.type) == Types.SLIZER and e.get("held", false)))
 
 
 func _try_collect(index: int) -> void:
@@ -299,12 +315,6 @@ func _looks_back(index: int) -> bool:
 	return bool(race.players[index].get("look_back", false))
 
 
-func _forward(index: int) -> Vector3:
-	var forward: Vector3 = -race.players[index].vehicle.global_basis.z
-	forward.y = 0.0
-	return forward.normalized()
-
-
 func _activate(index: int, type_id: int) -> bool:
 	var state: Dictionary = states[index]
 	state.held = 0
@@ -328,18 +338,19 @@ func _activate(index: int, type_id: int) -> bool:
 			var line = race.get("route")
 			if line != null and line.source.is_empty() or race.has_method("is_battle") and race.is_battle():
 				line = null
-			var start: Vector3 = at + _forward(index) * 2.5 + Vector3.UP * 2.0
 			_play(info.sounds.fire, at, index)
-			_spawn({"type": 3, "owner": index, "mode": "missile", "position": start, "velocity": _forward(index),
-				"speed": clampf(vehicle.velocity.length(), BLOODHOUND_MIN_SPEED, BLOODHOUND_MAX_SPEED), "target": _bloodhound_target(index),
-				"life": 20.0, "line": line, "point": line.nearest_source(start) if line != null else 0}) # [A] life
+			_spawn({"type": 3, "owner": index, "mode": "missile", "position": at + vehicle.global_basis.y, "velocity": vehicle.velocity,
+				"speed": vehicle.velocity.length(), "way": _forward_of(index), "target": int(state.target), "age": 0.0, "homing": false,
+				"life": BLOODHOUND_RISE + BLOODHOUND_SECONDS, "line": line, "point": -1})
 		Types.CORKSCREW:
-			_spawn({"type": 4, "owner": index, "mode": "missile", "held": true, "position": at + Vector3.UP * 2.0,
-				"velocity": _forward(index), "age": 0.0, "life": CORKSCREW_BUILD + FLIGHT_SECONDS})
+			_spawn({"type": 4, "owner": index, "mode": "missile", "held": true, "position": at + vehicle.global_basis.y * 2.0,
+				"velocity": vehicle.velocity + _forward_of(index) * CORKSCREW_SPEED, "age": 0.0, "life": FLIGHT_SECONDS}) # [O] 0x484750, taken at the key press
+			effects[effects.size() - 1].node.global_basis = vehicle.global_basis
 			effects[effects.size() - 1].loop = _play(info.sounds.drill, at, index, true)
 		Types.SLIZER:
-			_spawn({"type": 5, "owner": index, "mode": "missile", "held": true, "position": at + Vector3.UP * 2.0,
-				"velocity": _forward(index), "age": 0.0, "life": SLIZER_HOLD + FLIGHT_SECONDS, "bounce": true})
+			_spawn({"type": 5, "owner": index, "mode": "missile", "held": true, "position": at,
+				"velocity": Vector3.ZERO, "age": 0.0, "life": SLIZER_HOLD + FLIGHT_SECONDS, "bounces": 0})
+			effects[effects.size() - 1].visual.visible = false # [O] shown at the launch (0x48BCE6)
 		Types.THUNDERBALL:
 			_spawn({"type": 6, "owner": index, "mode": "ball", "position": at, "radius": THUNDER_START_RADIUS, "life": 10.0,
 				"age": 0.0, "attached": true, "let_go": false, "hit": {index: true}})
@@ -352,16 +363,29 @@ func _activate(index: int, type_id: int) -> bool:
 	return true
 
 
-# [O] FUN_004827C0: the place before the shooter, looking back the one behind,
-# and so on round the field; with two cars only when looking back.
-func _bloodhound_target(index: int) -> int:
+# [O] FUN_004827C0: the target is chosen at the pickup and kept, the driver may
+# step through the field while he holds it. [A] with the look back key: which keys
+# set the original's bits 0x80/0x100 is unknown.
+func _aim(index: int) -> void:
+	var state: Dictionary = states[index]
+	var back: bool = _looks_back(index)
+	if int(state.target) < 0:
+		state.target = _bloodhound_target(index, -1)
+	elif back and not state.back_down and race.players.size() > 2:
+		var next: int = _bloodhound_target(index, 1, int(state.target))
+		state.target = next if next >= 0 else state.target
+	state.back_down = back
+
+
+# The place before the shooter (looking back the one behind) or before another
+# car, and so on round the field.
+func _bloodhound_target(index: int, step: int = 0, from: int = -1) -> int:
 	var order: Array[int] = race.standings()
-	var step: int = 1 if _looks_back(index) else -1
-	if order.size() <= 2 and step < 0:
-		return -1
+	if step == 0:
+		step = 1 if _looks_back(index) else -1
 	for i: int in range(1, order.size()):
-		var other: int = order[posmod(order.find(index) + step * i, order.size())]
-		if states[other].stealth <= 0.0 and not race.players[other].vehicle.on_foot:
+		var other: int = order[posmod(order.find(from if from >= 0 else index) + step * i, order.size())]
+		if other != index and states[other].stealth <= 0.0 and not race.players[other].vehicle.on_foot:
 			return other
 	return -1
 
@@ -639,7 +663,7 @@ func _tick_ball(effect: Dictionary, delta: float) -> bool:
 	effect.node.global_position = effect.position
 	var burst: bool = effect.age >= THUNDER_SECONDS
 	if not effect.attached:
-		for victim: int in _victims(owner, effect.position, float(effect.radius) + 1.0): # [A] + half a car
+		for victim: int in _victims(owner, effect.position, float(effect.radius)): # [O] 0x48F7BD, to the middle of the car
 			effect.hit[victim] = true
 			_hit(victim, 6, owner, 510.0 * minf(effect.age / 0.5, 1.0))
 			burst = true
@@ -677,19 +701,20 @@ func _tick_shock(effect: Dictionary, delta: float) -> bool:
 	effect.node.global_position = effect.position
 	if effect.age < info.charge:
 		return true
-	var due: int = mini(int((effect.age - info.charge) / info.pulse) + 1, int(info.pulses))
-	while int(effect.pulses) < due:
+	if not effect.get("lit", false): # [O] 0048A4FE
+		effect.lit = true
+		_play(info.sounds.fire, effect.position, int(effect.owner))
+		fx.ring(effect.position, 2.5, 15.0, 3.0, Color8(255, 255, 0), Color8(255, 64, 0), race.players[int(effect.owner)].vehicle)
+		fx.flash(effect.position, Color8(255, 255, 0), 2.0, 500.0)
+		fx.shake(4.0)
+	# [O] 0x48A3BE: the first pulse 0.25 s after the charge.
+	while int(effect.pulses) < mini(int((effect.age - info.charge) / info.pulse + 0.001), int(info.pulses)):
 		effect.pulses = int(effect.pulses) + 1
-		if effect.pulses == 1: # [O] 0048A4FE
-			fx.ring(effect.position, 2.5, 15.0, 3.0, Color8(255, 255, 0), Color8(255, 64, 0), race.players[int(effect.owner)].vehicle)
-			fx.flash(effect.position, Color8(255, 255, 0), 2.0, 500.0)
-			fx.shake(4.0)
-		_play(info.sounds.fire if effect.pulses == 1 else info.sounds.rumble, effect.position, int(effect.owner))
-		for victim: int in _victims(int(effect.owner), effect.position, SHOCK_RADIUS):
-			if shock_strength(_pos(victim).distance_to(effect.position)) > 0.0:
-				_hit(victim, 2, int(effect.owner))
-	var phase: float = fmod(effect.age - info.charge, info.pulse) / info.pulse
-	return int(effect.pulses) < int(info.pulses) or phase < 0.9
+		if effect.pulses == 2: # [O] 0x48A3AE
+			_play(info.sounds.rumble, effect.position, int(effect.owner))
+		for victim: int in _victims(int(effect.owner), effect.position, INF): # [O] 0x48A730: every other driver, at any distance
+			_hit(victim, 2, int(effect.owner))
+	return true
 
 
 # Corkscrew: builds up over the car; Slizer: until the key is let go.
@@ -698,21 +723,19 @@ func _tick_held(effect: Dictionary, delta: float) -> bool:
 	var vehicle = race.players[owner].vehicle
 	var drill: bool = int(effect.type) == Types.CORKSCREW
 	effect.age = float(effect.age) + delta
-	effect.position = vehicle.global_position + Vector3.UP * (2.0 + (0.1 * SOURCE_STEP_RATE * float(effect.age) if drill else 0.0)) # [A] height of the Slizer
+	effect.position = vehicle.global_position + vehicle.global_basis.y * (2.0 + 0.1 * SOURCE_STEP_RATE * float(effect.age) if drill else 1.5) # [O] 0x484C1A, 0x48B75A
 	effect.node.global_position = effect.position
 	if drill:
 		effect.visual.scale = Vector3.ONE * maxf(minf(effect.age / CORKSCREW_BUILD, 1.0), 0.01)
-		effect.node.global_basis = Basis.looking_at(_forward(owner))
-	else:
-		effect.visual.rotate_y(delta * TAU / 0.6)
 	if effect.age < CORKSCREW_BUILD if drill else effect.age < SLIZER_HOLD and states[owner].fire_down:
 		return true
 	effect.held = false
-	effect.life = FLIGHT_SECONDS
-	effect.start = effect.position
-	var way: Vector3 = _forward(owner)
-	effect.velocity = vehicle.velocity + (way * CORKSCREW_SPEED if drill else way * SLIZER_SPEED * (-1.0 if _looks_back(owner) else 1.0))
-	effect.launch = effect.velocity
+	effect.up = vehicle.global_basis.y
+	if not drill:
+		effect.age = 0.0
+		effect.life = FLIGHT_SECONDS
+		effect.visual.visible = true
+		effect.velocity = vehicle.velocity + _forward_of(owner) * SLIZER_SPEED * (-1.0 if _looks_back(owner) else 1.0)
 	effect.ridden = drill and states[owner].fire_down
 	_stop(effect.get("loop"))
 	_play(Types.INFO[int(effect.type)].sounds.fire, effect.position, owner)
@@ -723,26 +746,38 @@ func _tick_held(effect: Dictionary, delta: float) -> bool:
 # The drill the player's camera rides on while he still holds the key.
 func ridden(index: int) -> Node3D:
 	for effect: Dictionary in effects:
-		if int(effect.owner) == index and effect.get("ridden", false):
+		if int(effect.owner) == index and effect.get("ridden", false) and float(effect.age) > CORKSCREW_RIDE:
 			return effect.node
 	return null
 
 
-# [O] FUN_00482DE0 / FUN_00483110: along the opponents' line until the target is
-# within 50, then at the target; slower while it has to turn.
+# [O] FUN_00482400: rises over the car, then flies along the opponents' line and,
+# after 2 s and within 50, at the target; slower while it has to turn.
 func _tick_hound(effect: Dictionary, delta: float) -> bool:
+	effect.age = float(effect.age) + delta
+	var car: Transform3D = race.players[int(effect.owner)].vehicle.global_transform
+	if effect.age < BLOODHOUND_RISE:
+		var lift: float = effect.age * BLOODHOUND_LIFT * (1.0 - 0.5 * effect.age / BLOODHOUND_RISE)
+		effect.way = -car.basis.z
+		effect.position = car.origin + car.basis.y * (1.0 + lift)
+		effect.node.global_transform = Transform3D(car.basis, effect.position)
+		return true
 	var target: int = int(effect.target)
-	if target >= 0 and (states[target].stealth > 0.0 or race.players[target].vehicle.on_foot):
+	var gone: bool = target < 0 or race.players[target].vehicle.on_foot
+	if effect.homing and gone: # [O] 0x48303C
+		return false
+	if gone or states[target].stealth > 0.0 and not effect.homing: # [O] 0x482E05, not once it is locked on
 		target = -1
 		effect.target = -1
 	var at: Vector3 = effect.position
-	var way: Vector3 = effect.velocity.normalized()
-	var homing: bool = target >= 0 and _pos(target).distance_to(at) < BLOODHOUND_LOCK_RANGE
+	var way: Vector3 = effect.way
+	effect.homing = effect.homing or target >= 0 and effect.age > BLOODHOUND_RISE + BLOODHOUND_LINE_SECONDS and _pos(target).distance_to(at) < BLOODHOUND_LOCK_RANGE
+	var homing: bool = effect.homing
 	var aim: Vector3 = at + way * 10.0
 	if homing or effect.line == null and target >= 0: # [A] an arena has no line
 		aim = _pos(target) + Vector3.UP * BLOODHOUND_AIM_HEIGHT
 	elif effect.line != null:
-		effect.point = effect.line.advance_source(int(effect.point), at)
+		effect.point = effect.line.nearest_source(at) if int(effect.point) < 0 else effect.line.advance_source(int(effect.point), at)
 		var p: Dictionary = effect.line.source[int(effect.point)]
 		aim = p.position + p.direction * 2.0 + Vector3.UP * 2.0
 	var wanted: Vector3 = (aim - at).normalized()
@@ -754,6 +789,7 @@ func _tick_hound(effect: Dictionary, delta: float) -> bool:
 	var angle: float = way.angle_to(wanted)
 	if angle > 0.0001 and angle < PI - 0.001:
 		way = way.slerp(wanted, minf(deg_to_rad(8.0 if homing else 4.0) * SOURCE_STEP_RATE * delta / angle, 1.0)).normalized()
+	effect.way = way
 	effect.velocity = way * float(effect.speed)
 	var next: Vector3 = at + effect.velocity * delta
 	if not _wall_ahead(at, next + way * 0.5).is_empty():
@@ -790,32 +826,49 @@ func _fly(effect: Dictionary, next: Vector3, reach: float) -> bool:
 	return true
 
 
+# [O] 0x485520/0x4857B0 Corkscrew, 0x48C540/0x48C740 Slizer: a ray against the
+# smoothed ground normal finds the ground a step ahead, the velocity turns
+# towards the point 1.2 above it.
 func _tick_missile(effect: Dictionary, delta: float) -> bool:
+	var drill: bool = int(effect.type) == Types.CORKSCREW
 	var velocity: Vector3 = effect.velocity
+	effect.age = float(effect.age) + delta
 	if effect.get("ridden", false) and not states[int(effect.owner)].fire_down:
 		effect.ridden = false
-	if int(effect.type) == Types.SLIZER:
-		velocity = velocity.move_toward(effect.launch, SLIZER_RETURN * delta)
+	var side: Vector3 = Vector3.UP.cross(velocity).normalized()
+	var up: Vector3 = (effect.up - side * side.dot(effect.up)).normalized()
+	var origin: Vector3 = effect.position + velocity / SOURCE_STEP_RATE + up * 2.0
+	var down := PhysicsRayQueryParameters3D.create(origin, origin - up * FLIGHT_SENSOR)
+	down.exclude = _car_bodies()
+	var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(down)
+	effect.ground = ground # empty over a hole
+	if not ground.is_empty():
+		var part: float = 1.0 - pow(1.0 - FLIGHT_STEER / SOURCE_STEP_RATE, delta * SOURCE_STEP_RATE)
+		var speed: float = (CORKSCREW_SPEED if drill else SLIZER_SPEED) - FLIGHT_LOSS * minf(effect.age, 4.0)
+		velocity = velocity.lerp((ground.position + up * FLIGHT_HEIGHT - effect.position).normalized() * speed, part)
+		effect.up = effect.up.lerp(ground.normal, part)
+	elif drill: # [O] 0x485774; the Slizer flies straight on
+		return false
 	var next: Vector3 = effect.position + velocity * delta
+	if not ground.is_empty():
+		next.y = maxf(next.y, ground.position.y + 0.3) # [A] half its body, it swings around the 1.2
 	var blocked: Dictionary = _wall_ahead(effect.position, next + velocity.normalized() * 0.5)
-	if not blocked.is_empty():
-		if not effect.get("bounce", false):
+	if not blocked.is_empty() and (drill or velocity.dot(blocked.normal) < 0.0): # not when it comes out again
+		if drill:
+			return false
+		effect.bounces = int(effect.bounces) + 1
+		if effect.bounces >= SLIZER_BOUNCES:
 			return false
 		velocity = velocity.bounce(blocked.normal)
 		velocity.y = 0.0
 		_play(Types.INFO[5].sounds.bounce, effect.position, int(effect.owner))
-		next = effect.position
-	# Follow the ground so missiles do not dive into the terrain.
-	var ground: Dictionary = _ground_below(next)
-	if not ground.is_empty():
-		next.y = move_toward(next.y, Vector3(ground.position).y + 0.9, maxf(velocity.length() * delta, 0.1))
-	effect.ground = ground # empty over a hole
+		next = blocked.position + blocked.normal * 0.5
 	effect.velocity = velocity
-	if int(effect.type) == Types.SLIZER:
+	if not drill:
 		effect.visual.rotate_y(delta * TAU / 0.6) # [O] 00533BB0
 	elif effect.visual.has_node("Drill"):
 		effect.visual.get_node("Drill").rotate_z(delta * TAU / 0.6) # [A] pace
-	return _fly(effect, next, HIT_RADIUS) and next.distance_to(effect.start) < FLIGHT_REACH
+	return _fly(effect, next, HIT_RADIUS) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
 
 
 func _tick_blast(effect: Dictionary, delta: float) -> bool:
@@ -842,15 +895,6 @@ func _victims(owner: int, at: Vector3, radius: float) -> Array[int]:
 		if _pos(index).distance_to(at) <= radius:
 			result.append(index)
 	return result
-
-
-# [O] FUN_0048ADA0: 0 below 5, rises linearly to 1 at 20, falls linearly to 0 at 80.
-static func shock_strength(distance: float) -> float:
-	if distance < SHOCK_DEAD_ZONE or distance > SHOCK_RADIUS:
-		return 0.0
-	if distance <= SHOCK_PEAK:
-		return (distance - SHOCK_DEAD_ZONE) / (SHOCK_PEAK - SHOCK_DEAD_ZONE)
-	return (SHOCK_RADIUS - distance) / (SHOCK_RADIUS - SHOCK_PEAK)
 
 
 func _hit(victim: int, type_id: int, owner: int, strength: float = 255.0) -> void:
@@ -1265,3 +1309,4 @@ func give(index: int, type_id: int) -> void:
 	states[index].held = type_id
 	states[index].ready = 0.0
 	states[index].ai_wait = -1.0
+	states[index].target = _bloodhound_target(index, -1) if type_id == Types.BLOODHOUND else -1

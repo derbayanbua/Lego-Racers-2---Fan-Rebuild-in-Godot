@@ -116,6 +116,8 @@ func _run() -> void:
 	builder.cursor = Vector3(50, 1.2, 0)
 	check(CustomModel.placement_problem(builder.car, builder.current_brick_id(), builder.cursor, 0) == "Außerhalb des Baubereichs", "outside the build volume is rejected")
 
+	await _mouse(builder)
+
 	# Template + save/load + selection.
 	builder.load_template(3)
 	check(builder.car.bricks.size() == CustomModel.templates()[3].bricks.size(), "template 4 loaded")
@@ -268,6 +270,60 @@ func _run() -> void:
 	_clear_dir(store_dir)
 	print("CAR_BUILDER_CHECKS=%d FAILURES=%d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
+
+
+# Mouse, palette, colours, mirror, redo.
+func _mouse(builder: Control) -> void:
+	builder.new_car()
+	builder.take_brick(50, 0) # 2X2 BLACK
+	check(builder.current_brick_id() == 50 and builder._list.is_selected(builder.brick_index), "palette shows the brick in the hand")
+	var colours: Dictionary = builder.colours_of(50)
+	check(colours.size() == 6 and CustomModel.brick_label(colours.RED) == "2X2 RED", "colours of a 2x2: %s" % str(colours))
+	builder.look_from(0.0, -1.5)
+	for _i: int in range(90):
+		await process_frame
+	var point := func(raw: Vector3) -> Vector2: return builder._camera.unproject_position(builder._car_node.get_node("Body").global_transform * CustomModel.OriginalCar.LH.pos(raw))
+	check(builder.over_view(point.call(Vector3(0, 0.8, 0))) and not builder.over_view(Vector2(100, 500)), "the car lies free between the panels")
+	builder.aim(point.call(Vector3(0.0, 0.8, 0.0)))
+	builder.place()
+	var first: AABB = builder._bounds(builder.car.bricks[0])
+	check(absf(first.get_center().x) < 0.21 and absf(first.get_center().z) < 0.21, "the brick lands under the mouse: %s" % first)
+	builder.aim(point.call(Vector3(first.get_center().x, first.end.y, first.get_center().z)))
+	check(builder.hover == 0 and builder.cursor.y > 0.4 + builder.car.bricks[0].position[1], "pointing at a brick stacks on it")
+	builder.look_from(0.0, -0.3) # from behind: the face to raw -z is seen
+	for _i: int in range(90):
+		await process_frame
+	builder.aim(point.call(Vector3(first.get_center().x, first.get_center().y, first.position.z)))
+	check(builder.hover == 0 and absf(builder.cursor.y - builder.car.bricks[0].position[1]) < 0.09 and builder.cursor.z < builder.car.bricks[0].position[2] - 0.7, "pointing at its side sets beside it: %s" % builder.cursor)
+	builder.empty_hand()
+	builder.hover = 0
+	builder._press()
+	check(builder.hand and builder.car.bricks.is_empty() and builder.current_brick_id() == 50, "an empty hand picks the brick up")
+	builder.empty_hand()
+	check(builder.car.bricks.size() == 1 and not builder.hand, "letting it go puts it back")
+	builder.set_mirror(true)
+	builder.take_brick(50, 1)
+	builder.cursor = Vector3(0.8, 2.0, 0.4)
+	builder.place()
+	var a: AABB = builder._bounds(builder.car.bricks[1])
+	var b: AABB = builder._bounds(builder.car.bricks[2]) if builder.car.bricks.size() == 3 else AABB()
+	check(absf(a.get_center().x + b.get_center().x) < 0.02 and absf(a.get_center().z - b.get_center().z) < 0.02, "mirror sets the twin on the other side")
+	builder.undo()
+	check(builder.car.bricks.size() == 1 and builder.redo() and builder.car.bricks.size() == 3, "undo and redo take both")
+	builder.empty_hand()
+	builder.hover = 1
+	builder.remove_at_cursor()
+	check(builder.car.bricks.size() == 1, "mirror removes both")
+	builder.set_mirror(false)
+	builder.search = "2x2 red"
+	check(builder.bricks().size() > 0 and builder.bricks().all(func(x): return CustomModel.brick_label(int(x.id)).contains("2X2") and CustomModel.brick_label(int(x.id)).contains("RED")), "search finds by words")
+	builder.search = ""
+	builder.take_brick(50, 0)
+	for i: int in [1, 2]:
+		builder.show_tab(i)
+		check(builder._list.item_count == [39, 7][i - 1], "tab %d is filled" % i)
+	builder.show_tab(0)
+	check(builder._list.item_count == builder.bricks().size(), "palette holds every brick")
 
 
 func check(condition: bool, label: String) -> void:

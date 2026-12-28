@@ -134,7 +134,7 @@ func run() -> void:
 			car.make_whole()
 		car0.reset_motion(spawn.origin, heading)
 		car1.reset_motion(spawn.origin + forward * ahead, heading)
-	# --- Corkscrew: 0.5 s over the car, then 50 faster than the car; 255 strong
+	# --- Corkscrew: 0.5 s over the car, then 50 fast; 255 strong
 	again.call(12.0)
 	car1.set_meta(&"lr2_damage_factor", 0.5)
 	w.give(0, Types.CORKSCREW)
@@ -157,6 +157,29 @@ func run() -> void:
 	w.set_buttons(0, false)
 	_run(w, 0.05)
 	check(w.ridden(0) == null, "letting go ends the ride")
+	# --- flight: absolute speed, 1.2 over the ground (0x4857B0, 0x48C740)
+	for type_id: int in [Types.CORKSCREW, Types.SLIZER]:
+		again.call(-30.0)
+		car0.velocity = forward * 30.0
+		w.give(0, type_id)
+		_press(w, 0)
+		check(type_id != Types.SLIZER or not w.effects[0].visual.visible, "the Slizer is not seen before its launch (0x48BCE6)")
+		_run(w, 0.4 if type_id == Types.CORKSCREW else 0.02)
+		check(type_id != Types.CORKSCREW or absf(float(w.effects[0].life) - 4.6) < 0.02, "the 5 s of the Corkscrew count from the key press")
+		_run(w, 0.65)
+		var top: float = 50.0 if type_id == Types.CORKSCREW else 80.0
+		var flying: Dictionary = w.effects[0] if not w.effects.is_empty() else {"velocity": Vector3.ZERO, "position": spawn.origin}
+		var above: Dictionary = w._ground_below(flying.position)
+		check(absf(flying.velocity.length() - (top - 2.5 * float(flying.get("age", 0.0)))) < 2.0, "%s flies %.0f, not faster by the car's 30: %.1f" % [Types.name_of(type_id), top, flying.velocity.length()])
+		check(not above.is_empty() and absf(flying.position.y - above.position.y - 1.2) < 0.4, "%s keeps 1.2 over the ground" % Types.name_of(type_id))
+	# nothing below: the Corkscrew bursts (0x485774), the Slizer flies on (0x48C710)
+	for type_id: int in [Types.CORKSCREW, Types.SLIZER]:
+		again.call(-30.0)
+		car0.reset_motion(far.origin, heading)
+		w.give(0, type_id)
+		_press(w, 0)
+		_run(w, 0.6)
+		check(w.effects.size() == (0 if type_id == Types.CORKSCREW else 1), "%s over a hole" % Types.name_of(type_id))
 	# --- Slizer: waits for the key, flies back when looking behind, 8 bricks
 	again.call(-15.0)
 	w.give(0, Types.SLIZER)
@@ -172,7 +195,8 @@ func run() -> void:
 	w.give(0, Types.SLIZER)
 	w.set_buttons(0, true)
 	_run(w, 1.1)
-	check(not w.effects[0].held and w.effects[0].velocity.dot(forward) > 79.0, "after 1 s it flies by itself")
+	# Speed and direction apart: it sinks from 1.5 over the car to 1.2 over the ground (0x48B75A, 0x48C740).
+	check(not w.effects[0].held and w.effects[0].velocity.length() > 79.0 and w.effects[0].velocity.normalized().dot(forward) > 0.95, "after 1 s it flies by itself")
 	w.set_buttons(0, false)
 	# --- Thunderball
 	again.call(8.0)
@@ -193,6 +217,9 @@ func run() -> void:
 	_run(w, 0.1)
 	check(not w.effects[0].attached, "let go after 1 s it lies there")
 	car0.reset_motion(spawn.origin - forward * 200.0, heading)
+	car1.reset_motion(w.effects[0].position + forward * (w.effects[0].radius + 0.5), heading)
+	_run(w, 0.02)
+	check(_hits(w, 1).is_empty(), "past its radius the ball does nothing (0x48F7BD)")
 	car1.reset_motion(w.effects[0].position, heading)
 	_run(w, 0.05)
 	hits = _hits(w, 1)
@@ -230,6 +257,26 @@ func run() -> void:
 	check(_hits(w, 1).is_empty(), "Shockwave does nothing during its 3 s charge")
 	_run(w, 3.0)
 	check(_hits(w, 1).size() == 8 and absf(car1.health - 7.0) < 0.01, "8 pulses, 8 bricks (got %d)" % _hits(w, 1).size())
+	check(car1.global_position.distance_to(node.players[3].vehicle.global_position) > 300.0 and _hits(w, 3).size() == 8, "it reaches every other driver, however far (0x48A730)")
+	check(w.effects.size() == 1, "after the last pulse it goes on")
+	_run(w, 1.6)
+	check(w.effects.is_empty(), "until 3 + 4 s are over (0x48A404)")
+	again.call(6.0)
+	w.give(0, Types.SHOCKWAVE)
+	_press(w, 0)
+	_run(w, 3.2)
+	check(_hits(w, 1).is_empty(), "no pulse yet at 3.2 s")
+	_run(w, 0.1)
+	check(_hits(w, 1).size() == 1, "the first one 0.25 s after the charge (0x48A3BE)")
+	# --- a weapon that is still with its driver blocks the next pickup (0x490130)
+	for type_id: int in [Types.NEMESIS, Types.SHOCKWAVE, Types.THUNDERBALL, Types.STEALTH, Types.CORKSCREW]:
+		again.call(6.0)
+		w.give(0, type_id)
+		_press(w, 0)
+		w.pickups[10].respawn = 0.0
+		car0.reset_motion(w.pickups[10].position, heading)
+		_run(w, 0.05)
+		check((int(w.state_of(0).held) > 0) == (type_id == Types.CORKSCREW), "pickup while %s runs" % Types.name_of(type_id))
 	# --- Bloodhound: the place before, looking back the place behind
 	var order: Array[int] = node.standings()
 	var middle: int = order[1]
@@ -239,11 +286,28 @@ func run() -> void:
 	check(w._bloodhound_target(middle) == order[2], "looking back the place behind")
 	w.state_of(order[2]).stealth = 4.0
 	check(w._bloodhound_target(middle) == order[3], "a hidden car is skipped")
+	node.players[middle].look_back = false
+	w.reset()
+	w.give(middle, Types.BLOODHOUND)
+	check(int(w.state_of(middle).target) == order[0], "the target is chosen at the pickup (0x4821B4)")
+	w.state_of(order[0]).stealth = 4.0
+	w._aim(middle)
+	check(int(w.state_of(middle).target) == order[0], "and kept")
+	w.state_of(order[0]).stealth = 0.0
+	node.players[middle].look_back = true
+	w._aim(middle)
+	w._aim(middle)
+	check(int(w.state_of(middle).target) == order[2], "one press of looking back goes one car on")
+	node.players[middle].look_back = false
 	again.call(30.0)
 	w.give(0, Types.BLOODHOUND)
 	_press(w, 0)
 	w.effects[0].target = 1
-	_run(w, 4.0)
+	_run(w, 1.1)
+	check(absf(w.effects[0].position.distance_to(car0.global_position) - 3.68) < 0.05, "Bloodhound rises over the car for 1.2 s (0x482619): %.2f" % w.effects[0].position.distance_to(car0.global_position))
+	_run(w, 0.6)
+	check(not w.effects[0].homing and w.effects[0].speed <= 10.0 + 0.5 * 15.0 + 0.1, "then it starts at the car's speed or the floor of 10, not locked on yet (0x4833D0, 0x48269D): %.1f" % w.effects[0].speed)
+	_run(w, 2.3)
 	hits = _hits(w, 1)
 	check(hits.size() == 1 and int(hits[0].type) == 3 and absf(hits[0].bricks - 4.9805) < 0.01, "it finds its target and costs 4.98 bricks: %s" % str(hits))
 	# --- Stealth steals a ready weapon by touch and holds it afterwards
