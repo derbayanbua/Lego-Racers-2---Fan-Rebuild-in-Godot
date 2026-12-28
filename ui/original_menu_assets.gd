@@ -11,7 +11,7 @@ extends RefCounted
 const WorldCache = preload("res://assets/world_cache_root.gd")
 const TEXTURE_CORPUS = preload("res://assets/original_texture_corpus.gd")
 const UPSCALED_BUNDLE: String = "frontend-textures-v1" # FRONTEND subset of the 4x corpus; png paths point into original-textures-upscaled-v1
-const STRINGS_BUNDLE: String = "lego-strings-v1"
+const Language = preload("res://shared/language.gd")
 
 var _level0: Dictionary = {}
 var _upscaled_root: String = ""
@@ -22,12 +22,12 @@ var texture_report: Dictionary = {}
 var strings_language: String = ""
 
 
-func load_strings(language: String = "ger") -> bool:
-	var resolved: Dictionary = WorldCache._resolve_bundle(STRINGS_BUNDLE)
-	if not resolved.get("ok", false):
-		return false
-	var path: String = str(resolved.root) + "strings.%s.json" % language
-	if not FileAccess.file_exists(path):
+# Without a code: the language of the game.
+func load_strings(language: String = "") -> bool:
+	if language.is_empty():
+		language = Language.current()
+	var path: String = Language.table(language)
+	if path.is_empty():
 		return false
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(data) != TYPE_DICTIONARY:

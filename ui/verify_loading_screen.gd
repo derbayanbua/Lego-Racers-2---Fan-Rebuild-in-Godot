@@ -22,7 +22,7 @@ func run() -> void:
 	var assets = load("res://ui/original_menu_assets.gd").new()
 	for world: String in ["sandy", "arctic", "dino", "mars", "carcraze"]:
 		_check(Loading.quarters(world).all(func(q): return assets.texture(q) != null), "picture %s" % world)
-	_check(assets.texture(Loading.WORD) != null, "loading word")
+	_check(assets.texture(Loading.word_path()) != null, "loading word")
 	_check(Loading.change(self, "res://missing.tscn") == ERR_FILE_NOT_FOUND, "missing scene is reported")
 	root.set_meta(&"lr2_race_config", {"humans": 2, "ai": 0, "track": 1, "world": "arctic", "battle": true})
 	_check(Loading.change(self, "res://gameplay/world_track_race.tscn") == OK, "change accepted")
@@ -30,8 +30,13 @@ func run() -> void:
 	var layer: Node = root.get_node_or_null("LoadingScreen")
 	_check(layer != null, "picture is up before the scene changes")
 	_check(layer.get_node("PlayerName").text == preload("res://shared/player_settings.gd").of(0).name, "player name on the picture")
+	var drawn: int = 0
 	while is_instance_valid(layer):
+		drawn = layer._drawn - layer._began
 		await process_frame
+	_check(drawn > 500, "the bar moved while the race was built (%d ms)" % drawn)
+	_check(not root.disable_3d and not root.is_input_disabled(), "picture and keys are back")
+	_check(Loading._took.size() == 1, "remembers how long it took")
 	var race: Node = current_scene
 	_check(race != null and "ready_for_race" in race and race.ready_for_race, "picture goes away when the race is ready")
 	if race == null or not race.ready_for_race:

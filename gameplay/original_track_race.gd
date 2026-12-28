@@ -153,12 +153,15 @@ func _build_track() -> Dictionary:
 		return {"ok": false, "error": "Track %d gibt es auf Sandy Island nicht." % track_number}
 	region = SourceRegion.new()
 	region.name = "SandyIslandTerrain"
+	preload("res://ui/loading_screen.gd").tick()
 	add_child(region)
 	var terrain: Dictionary = region.load_region(SourceRegion.ISLAND_BASE)
 	if not terrain.get("ok", false):
 		return {"ok": false, "error": "Inselgelaende nicht ladbar: %s" % str(terrain.get("error", ""))}
 	terrain_bounds = terrain.bounds
+	preload("res://ui/loading_screen.gd").tick()
 	terrain_textured = _apply_terrain_material()
+	preload("res://ui/loading_screen.gd").tick()
 	explore_layers = _layer_filter("sandy")
 	WorldObjects.layer_filter = explore_layers
 	var scenery: Dictionary = WorldObjects.build(region)
@@ -520,7 +523,7 @@ func _is_adventure() -> bool:
 func _opponent_name(vehicle: Node, number: int) -> String:
 	if _texts == null:
 		_texts = preload("res://ui/original_menu_assets.gd").new()
-		_texts.load_strings("ger")
+		_texts.load_strings()
 	var rival: Dictionary = _rival(vehicle)
 	var found: String = _texts.text(rival.text) if not str(rival.text).is_empty() else ""
 	return found if not found.is_empty() else {"SPARKY": "Sparky", "bluemech": "Mech"}.get(rival.look, super._opponent_name(vehicle, number))

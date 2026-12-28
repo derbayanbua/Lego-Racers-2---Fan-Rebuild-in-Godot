@@ -53,7 +53,7 @@ static func open(parent: Control, first: int, count: int) -> Control:
 func _ready() -> void:
 	name = "FigureBuilder"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	assets.load_strings("ger")
+	assets.load_strings()
 	figure = PlayerSettings.of(player).figure.duplicate()
 	var back := TextureRect.new()
 	back.texture = assets.texture(FE + "BACKGROUND/PC/BACKBLUE1.MIP")

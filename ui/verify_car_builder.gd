@@ -273,8 +273,8 @@ func _run() -> void:
 	root.add_child(menu)
 	await process_frame
 	menu.show_screen("world")
-	check(menu.visible_labels()[-1] == menu.assets.text("CHANGECAR"), "world choice ends with original CHANGECAR entry")
-	menu.selected = menu.entries().size() - 1
+	menu.selected = menu.visible_labels().find(menu.assets.text("CHANGECAR"))
+	check(menu.selected > 0, "world choice has the original CHANGECAR entry")
 	var act: Dictionary = menu.confirm()
 	check(act.get("kind") == "car_builder" and act.get("scene") == "res://ui/car_builder.tscn", "menu entry opens the car builder")
 	root.set_meta(menu.MENU_RETURN_META, {"screen": "world", "humans": 2})

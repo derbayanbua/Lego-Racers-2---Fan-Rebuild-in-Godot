@@ -26,7 +26,7 @@ var _assets = Assets.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GraphicsOptions._bind_pad_buttons()
-	_assets.load_strings("ger")
+	_assets.load_strings()
 	rows = [{"kind": "player"}, {"kind": "name"}]
 	for action: String in PlayerSettings.ACTIONS:
 		rows.append({"kind": "key", "action": action})

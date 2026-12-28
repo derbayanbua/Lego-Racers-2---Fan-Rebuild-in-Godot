@@ -74,6 +74,7 @@ func load_region(bundle: String=BASE) -> Dictionary:
  var normals := PackedVector3Array()
  var indices := PackedInt32Array()
  for i in range(raw_vertices.size()):
+  if i%2048==0: preload("res://ui/loading_screen.gd").tick()
   for raw in [raw_vertices[i],raw_normals[i]]:
    if not raw is Array or raw.size()!=3: return _fail('Invalid vector')
    for v in raw:

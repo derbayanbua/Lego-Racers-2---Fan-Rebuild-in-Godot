@@ -11,6 +11,7 @@ const PHOTOS: String = "user://photos"
 
 
 func _ready() -> void:
+	load("res://shared/language.gd").apply()
 	if GraphicsSettings.is_headless():
 		return
 	GraphicsSettings.apply_to_window(get_window(), GraphicsSettings.current())
@@ -28,6 +29,7 @@ func _ready() -> void:
 # Loaded models that wait outside the scene have to go before the renderer does,
 # else the finished game crashes on leaving it.
 func _exit_tree() -> void:
+	load("res://shared/language.gd").release()
 	load("res://worlds/original_car_model.gd").release()
 	load("res://gameplay/story/film_actor.gd").release()
 

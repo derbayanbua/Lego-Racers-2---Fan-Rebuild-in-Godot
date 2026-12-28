@@ -6,8 +6,7 @@
 # (e.g. CHA_FIRE1). It is substituted here, never in the data.
 extends RefCounted
 
-const WorldCache = preload("res://assets/world_cache_root.gd")
-const BUNDLE_ID: String = "lego-strings-v1"
+const Language = preload("res://shared/language.gd")
 const PLAYER_PLACEHOLDER: String = "XXX"
 
 var _table: Dictionary = {}
@@ -15,14 +14,13 @@ var _loaded: bool = false
 var error: String = ""
 
 
-func load_language(language: String = "ger") -> Dictionary:
-	var resolved: Dictionary = WorldCache._resolve_bundle(BUNDLE_ID)
-	if not resolved.get("ok", false):
-		error = str(resolved.get("error", "strings bundle unavailable"))
-		return {"ok": false, "error": error}
-	var path: String = resolved.root + "strings.%s.json" % language
-	if not FileAccess.file_exists(path):
-		error = "missing " + path
+# Without a code: the language of the game.
+func load_language(language: String = "") -> Dictionary:
+	if language.is_empty():
+		language = Language.current()
+	var path: String = Language.table(language)
+	if path.is_empty():
+		error = "no strings of " + language
 		return {"ok": false, "error": error}
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(data) != TYPE_DICTIONARY or data.is_empty():

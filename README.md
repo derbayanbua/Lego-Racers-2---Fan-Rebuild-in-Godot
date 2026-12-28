@@ -9,6 +9,7 @@
 | ![Dino Island](docs/screenshots/dino.jpg) | ![Mars](docs/screenshots/mars.jpg) |
 | ![Arctic](docs/screenshots/arctic.jpg) | ![Xalax](docs/screenshots/xalax.jpg) |
 | ![Beach / Strand](docs/screenshots/story.jpg) | ![Car builder / Autobaukasten](docs/screenshots/builder.jpg) |
+| ![Main menu / Hauptmenü](docs/screenshots/menu.jpg) | |
 
 ---
 
@@ -69,6 +70,7 @@ Noch nicht enthalten: Abenteuer zu mehreren und Spiel über das Internet.
 ## Quality of Life
 
 - Spielversion **Classic / Modified** jederzeit umschaltbar
+- Sprache **Deutsch / Englisch** in den Optionen umschaltbar, auch für die ergänzten Texte
 - Grafikstufen von Niedrig bis Ultra, Breitbild, Vollbild, Renderskalierung, Kantenglättung; Originaltexturen in
   vierfacher Auflösung
 - Computergegner im Splitscreen wählbar, bis zu vier Spieler, Tastatur und Controller gemischt
@@ -162,16 +164,17 @@ Under **Options → Spielversion** (game version) you choose how to play:
 - **Explore the worlds freely:** golden bricks, bonus games, people to talk to, jump points
 - **All 23 tracks**, single races, time attack with best times, league and battle
 - **Splitscreen** for 1 to 4 players
-- **Network game (LAN)** for 2 to 4 computers: single race, league and battle. In "Modified" mode under "Netzwerk": one chooses
+- **Network game (LAN)** for 2 to 4 computers: single race, league and battle. In "Modified" mode under "Network": one chooses
   "Host", the others join. The Windows firewall asks the first time; allow it for private networks (UDP 24610 and 24611).
 - **Car and figure builder**
 - All weapons and pickups, bricks lost on hits, pits, replay after the race
 
-Not included yet: a shared adventure and play over the internet. Menu texts added by this project are German for now.
+Not included yet: a shared adventure and play over the internet.
 
 ## Quality of life
 
 - Game version **Classic / Modified**, switchable at any time
+- Language **German / English**, switchable in the options, including the added texts
 - Graphics levels from low to ultra, wide screen, full screen, render scale, anti-aliasing; original textures at four
   times the resolution
 - Selectable number of computer opponents in splitscreen, up to four players, keyboard and controllers mixed

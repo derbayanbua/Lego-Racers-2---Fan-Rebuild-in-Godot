@@ -78,7 +78,7 @@ var talk_box := preload("res://ui/talk_box.gd").new()
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	strings.load_language("ger")
+	strings.load_language()
 	_audio = Audio.load_settings()
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -197,12 +197,21 @@ static func pointer_at(part: float) -> Vector2:
 	return Vector2(-sin(turn) * 0.75, -cos(turn)) * POINTER_WAY
 
 
+static func chosen_colour(age: float) -> Color:
+	return Color(CHOSEN_COLOUR, (160.0 + 95.0 * sin(3.0 * PI * age)) / 255.0)
+
+
+static func unit(area: Vector2) -> Vector2:
+	return Vector2(area.y * 4.0 / 3.0, area.y)
+
+
 func _unit() -> Vector2:
-	return Vector2(_paper.size.y * 4.0 / 3.0, _paper.size.y)
+	return unit(_paper.size)
 
 
 # Text in the middle of `place` (parts of the picture, from its centre line).
 func _line(text: String, y: float, font: Font, letters: float, colour: Color = Color.WHITE, paint: bool = true) -> Rect2:
+	text = preload("res://shared/language.gd").say(text)
 	var px: int = maxi(int(round(letters * _paper.size.y / 480.0)), 1)
 	var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var box := Rect2(_paper.size.x * 0.5 - wide * 0.5, y * _paper.size.y - px * 0.5, wide, px)
@@ -221,9 +230,7 @@ func _draw_menu() -> void:
 	# Twice the same way: first how large it gets, then on top of its box.
 	var box: Rect2 = _draw_lines(false)
 	var look: Array = PLAIN_BOX if kind == "award" or _title == t("CHOOSE_JMPT") else PAUSE_BOX
-	box = box.grow_individual(look[1] * _unit().x, look[1] * _unit().y, look[1] * _unit().x, look[1] * _unit().y)
-	_draw_box(Rect2(box.position + box.size * SHADOW, box.size), look, Color(0, 0, 0, 0.5))
-	_draw_box(box, look, Color.WHITE)
+	draw_boxes(_paper, _pictures, box, look)
 	_draw_lines(true)
 
 
@@ -240,7 +247,7 @@ func _draw_lines(paint: bool) -> Rect2:
 		y += ROW
 		var colour: Color = Color.WHITE
 		if i == cursor:
-			colour = Color(CHOSEN_COLOUR, 1.0 if entries.size() < 2 else (160.0 + 95.0 * sin(3.0 * PI * _age)) / 255.0)
+			colour = Color(CHOSEN_COLOUR, 1.0) if entries.size() < 2 else chosen_colour(_age)
 		_places.append(_line(t(str(entries[i].key)), y, small, OriginalFont.SMALL_EM, colour, paint))
 		box = box.merge(_places[i])
 	if kind == "volume":
@@ -262,12 +269,20 @@ func _draw_lines(paint: bool) -> Rect2:
 	return box
 
 
+# The box around `inside` with its shadow; for the main menu too.
+static func draw_boxes(on: Control, pictures, inside: Rect2, look: Array) -> void:
+	var edge: Vector2 = look[1] * unit(on.size)
+	var box: Rect2 = inside.grow_individual(edge.x, edge.y, edge.x, edge.y)
+	_draw_box(on, pictures, Rect2(box.position + box.size * SHADOW, box.size), look, Color(0, 0, 0, 0.5))
+	_draw_box(on, pictures, box, look, Color.WHITE)
+
+
 # Nine pieces: corners as they are, sides and middle stretched.
-func _draw_box(to: Rect2, look: Array, colour: Color) -> void:
-	var corner: Vector2 = (look[0] * _unit()).min(to.size * 0.5)
+static func _draw_box(on: Control, pictures, to: Rect2, look: Array, colour: Color) -> void:
+	var corner: Vector2 = (look[0] * unit(on.size)).min(to.size * 0.5)
 	var x := [0.0, corner.x, to.size.x - corner.x, to.size.x]
 	var y := [0.0, corner.y, to.size.y - corner.y, to.size.y]
-	var sheet: Texture2D = _pictures.texture("GAME DATA/FRONTEND/FRONTEND BITS/MENU BOXES/STANDARD/MENU BOX BLUE.MIP") if look == PLAIN_BOX else null
+	var sheet: Texture2D = pictures.texture("GAME DATA/FRONTEND/FRONTEND BITS/MENU BOXES/STANDARD/MENU BOX BLUE.MIP") if look == PLAIN_BOX else null
 	for i: int in range(9):
 		var column: int = i % 3
 		var row: int = i / 3
@@ -275,13 +290,13 @@ func _draw_box(to: Rect2, look: Array, colour: Color) -> void:
 		if sheet != null: # one picture, its corners are its quarters (0x436102)
 			var cut := [0.0038, 0.4883, 0.5115, 0.9961]
 			var from := Vector2(cut[column], cut[row])
-			_paper.draw_texture_rect_region(sheet, place, Rect2(from * sheet.get_size(), (Vector2(cut[column + 1], cut[row + 1]) - from) * sheet.get_size()), colour)
+			on.draw_texture_rect_region(sheet, place, Rect2(from * sheet.get_size(), (Vector2(cut[column + 1], cut[row + 1]) - from) * sheet.get_size()), colour)
 			continue
-		var piece: Texture2D = _pictures.texture("GAME DATA/FRONTEND/FRONTEND BITS/MENU BOXES/PAUSE/%s.MIP" % PIECES[i]) if look == PAUSE_BOX else null
+		var piece: Texture2D = pictures.texture("GAME DATA/FRONTEND/FRONTEND BITS/MENU BOXES/PAUSE/%s.MIP" % PIECES[i]) if look == PAUSE_BOX else null
 		if piece != null:
-			_paper.draw_texture_rect(piece, place, false, colour)
+			on.draw_texture_rect(piece, place, false, colour)
 		else:
-			_paper.draw_rect(place, Color8(24, 48, 184) * colour)
+			on.draw_rect(place, Color8(24, 48, 184) * colour)
 
 
 func _on_mouse(event: InputEvent) -> void:

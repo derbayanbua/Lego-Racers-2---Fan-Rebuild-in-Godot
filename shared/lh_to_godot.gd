@@ -272,6 +272,7 @@ static func animation(anim: Animation) -> void:
 
 # Loads a glTF file and returns the converted scene (or null).
 static func load_gltf(path: String, state: GLTFState = null) -> Node3D:
+	preload("res://ui/loading_screen.gd").tick()
 	if not FileAccess.file_exists(path):
 		return null
 	var doc := GLTFDocument.new()

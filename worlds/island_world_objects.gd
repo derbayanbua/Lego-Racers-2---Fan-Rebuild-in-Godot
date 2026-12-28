@@ -47,6 +47,7 @@ static func build(parent: Node3D) -> Dictionary:
 	var placed := 0
 	var missing := 0
 	for p: Dictionary in data.get("placements", []):
+		preload("res://ui/loading_screen.gd").tick()
 		if not CLASSES.has(p.get("class", "")) or not p.get("model_gltf_exists", false):
 			continue
 		if layer_filter != null and not layer_filter.active(p):
@@ -79,6 +80,7 @@ static func build(parent: Node3D) -> Dictionary:
 	var culler = _make_culler() if use_instancing and occlusion_enabled else null
 	var stats := {"multimeshes": 0, "duplicated": 0, "occludable": 0}
 	for path: String in placements:
+		preload("res://ui/loading_screen.gd").tick()
 		var proto: Node3D = cache[path]
 		if use_instancing and _instanceable(proto):
 			_add_instanced(root, proto, placements[path], culler, stats)
@@ -177,6 +179,7 @@ static func _add_instanced(root: Node3D, proto: Node3D, xforms: Array, culler, s
 		collision_proto.free()
 	var chunks := {}
 	for xf: Transform3D in xforms:
+		preload("res://ui/loading_screen.gd").tick()
 		var key := Vector2i(floori((xf.origin.x - GRID_ORIGIN) / CHUNK_SIZE), floori((xf.origin.z - GRID_ORIGIN) / CHUNK_SIZE))
 		if culler != null and culler.grids.size() > CHUNK_LEVEL:
 			var cell: int = culler.cell_at(CHUNK_LEVEL, xf.origin)

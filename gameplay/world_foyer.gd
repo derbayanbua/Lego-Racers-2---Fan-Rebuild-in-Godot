@@ -208,7 +208,7 @@ func _draw_foyer_gates() -> void:
 
 func _gate_label(track: int) -> String:
 	var assets = Assets.new()
-	if not assets.load_strings("ger"):
+	if not assets.load_strings():
 		assets.load_strings("bri")
 	if track == 0:
 		return assets.text("WRLD_SANDY")

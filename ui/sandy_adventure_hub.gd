@@ -133,7 +133,7 @@ func _world_row() -> Control:
 	var progress = preload("res://progression/game_progress.gd").new()
 	progress.load_file()
 	var assets = preload("res://ui/original_menu_assets.gd").new()
-	assets.load_strings("ger")
+	assets.load_strings()
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)

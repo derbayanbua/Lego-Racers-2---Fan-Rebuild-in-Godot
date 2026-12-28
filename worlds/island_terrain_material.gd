@@ -97,6 +97,7 @@ static func build() -> Dictionary:
 	var layer_of := {}
 	var images: Array[Image] = []
 	for name in surface_names:
+		preload("res://ui/loading_screen.gd").tick()
 		var img := Image.load_from_file(mats.root + "textures/%s.png" % name)
 		if img == null or img.is_empty():
 			return {"ok": false, "error": "texture missing: %s" % name}
@@ -129,6 +130,7 @@ static func build() -> Dictionary:
 		var bytes := FileAccess.get_file_as_bytes(terr.root + "terrain-record-%d-points8.bin" % index)
 		if bytes.size() != POINTS * POINTS * 8:
 			return {"ok": false, "error": "point record %d invalid" % index}
+		preload("res://ui/loading_screen.gd").tick()
 		for z in range(POINTS):
 			for x in range(POINTS):
 				var word := bytes.decode_u16((z * POINTS + x) * 8 + 6)

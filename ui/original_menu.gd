@@ -33,9 +33,10 @@ const ARCADE_CARS: int = preload("res://gameplay/rivals.gd").CARS
 
 const FE: String = "GAME DATA/FRONTEND/"
 const TEX: Dictionary = {
-	"background": FE + "BACKGROUND/PC/BACKBLUE1.MIP",
+	"background": FE + "BACKGROUND/PC/BACKBLUE1.MIP", # top left of four quarters
 	"box": FE + "FRONTEND BITS/MENU BOXES/STANDARD/MENU BOX BLUE.MIP",
-	"box_selected": FE + "FRONTEND BITS/MENU BOXES/STANDARD/MENU BOX RED.MIP",
+	"wheel": FE + "FRONTEND BITS/CIRCULAR THING/CIRCULAR THING.MIP",
+	"builder": FE + "FRONTEND BITS/CIRCULAR THING/BUILDER ICON.MIP",
 	"one_player": FE + "FRONTEND BITS/CIRCULAR THING/ONE PLAYER ICON.MIP",
 	"two_player": FE + "FRONTEND BITS/CIRCULAR THING/TWO PLAYER ICON.MIP",
 	"options": FE + "FRONTEND BITS/CIRCULAR THING/OPTIONS LOGO.MIP",
@@ -55,6 +56,8 @@ const TEX: Dictionary = {
 	"world_carcraze": FE + "FRONTEND BITS/CIRCULAR THING/WORLD ICON XALAX.MIP",
 }
 const LoadingScreen = preload("res://ui/loading_screen.gd")
+const OriginalFont = preload("res://ui/original_font.gd")
+const Language = preload("res://shared/language.gd")
 
 # Each entry: key = original string key, id = action, icon = TEX key,
 # enabled = implemented in this Rebuild (disabled entries stay visible like
@@ -64,8 +67,15 @@ const SCREENS: Dictionary = {
 	"title": {"header": "LEGORACERS2", "icon": "", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "ONEPLAYER", "id": "goto:one_player", "icon": "one_player", "enabled": true},
 		{"key": "MULTIPLAYER", "id": "goto:two_player", "icon": "two_player", "enabled": true},
+		{"key": "BUILDER", "id": "goto:builder", "icon": "builder", "enabled": true},
 		{"key": "OPTIONS", "id": "goto:options", "icon": "options", "enabled": true},
 		{"key": "EXIT", "id": "exit", "icon": "exit", "enabled": true},
+	]},
+	# Menu 0x04.
+	"builder": {"header": "BUILDER", "icon": "", "evidence": "SOURCE_MENU_0x04", "entries": [
+		{"key": "CHARACTER", "id": "figure_builder", "icon": "", "enabled": true},
+		{"key": "CAR", "id": "car_builder", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	# Rebuild-only: graphics options (ui/graphics_options.tscn); the original
 	# options screen itself is not rebuilt.
@@ -134,6 +144,7 @@ const SCREENS: Dictionary = {
 	"adventure": {"header": "ADVENTURE", "icon": "adventure", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "NEWADVGAME", "id": "story_new", "icon": "adventure", "enabled": true},
 		{"key": "LOADADVGAME", "id": "goto:load", "icon": "load_save", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	# Rebuild: load the current adventure or one of the max. 3 backups that
 	# "New Game" keeps (; entries built in entries(.
@@ -150,6 +161,7 @@ const SCREENS: Dictionary = {
 		# REBUILD-ANNAHME: car choice/builder before the world choice; label is the
 		# original string CHANGECAR ("Auto wechseln"), placement not traced.
 		{"key": "CHANGECAR", "id": "car_builder", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	# Rebuild-only: player count for the own splitscreen track.
 	"own_track": {"header": "SPLITSCREEN", "icon": "two_player", "evidence": "REBUILD_ANNAHME", "entries": [
@@ -163,6 +175,7 @@ const SCREENS: Dictionary = {
 		{"key": "TRK_NM_SAN2", "id": "race:2", "icon": "", "enabled": true},
 		{"key": "TRK_NM_SAN3", "id": "race:3", "icon": "", "enabled": true},
 		{"key": "TRK_NM_SAN4", "id": "race:4", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	# Further worlds (gameplay/world_track_race.gd): original track names
 	# TRK_NM_<DIN|ARC|MAR|XAL>1-5; screen flow REBUILD_ANNAHME like Sandy.
@@ -174,6 +187,7 @@ const SCREENS: Dictionary = {
 		{"key": "TRK_NM_DIN5", "id": "wrace:dino:5", "icon": "", "enabled": true},
 		# Drivable foyer of the world (gameplay/world_foyer.gd); original string FOYER.
 		{"key": "FOYER", "id": "foyer:dino", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	"track_arctic": {"header": "CHOOSETRACK", "icon": "world_arctic", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "TRK_NM_ARC1", "id": "wrace:arctic:1", "icon": "", "enabled": true},
@@ -183,6 +197,7 @@ const SCREENS: Dictionary = {
 		{"key": "TRK_NM_ARC5", "id": "wrace:arctic:5", "icon": "", "enabled": true},
 		# Drivable foyer of the world (gameplay/world_foyer.gd); original string FOYER.
 		{"key": "FOYER", "id": "foyer:arctic", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	"track_mars": {"header": "CHOOSETRACK", "icon": "world_mars", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "TRK_NM_MAR1", "id": "wrace:mars:1", "icon": "", "enabled": true},
@@ -192,6 +207,7 @@ const SCREENS: Dictionary = {
 		{"key": "TRK_NM_MAR5", "id": "wrace:mars:5", "icon": "", "enabled": true},
 		# Drivable foyer of the world (gameplay/world_foyer.gd); original string FOYER.
 		{"key": "FOYER", "id": "foyer:mars", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	"track_carcraze": {"header": "CHOOSETRACK", "icon": "world_carcraze", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "TRK_NM_XAL1", "id": "wrace:carcraze:1", "icon": "", "enabled": true},
@@ -201,6 +217,7 @@ const SCREENS: Dictionary = {
 		{"key": "TRK_NM_XAL5", "id": "wrace:carcraze:5", "icon": "", "enabled": true},
 		# Drivable foyer of the world (gameplay/world_foyer.gd); original string FOYER.
 		{"key": "FOYER", "id": "foyer:carcraze", "icon": "", "enabled": true},
+		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 }
 const WORLD_RACE_SCENE_PATH: String = "res://gameplay/world_track_race.tscn"
@@ -211,7 +228,7 @@ const REBUILD_MENU_ENTRY: Dictionary = {"key": "", "label": "Rebuild-Menü", "id
 
 @export var quit_on_exit: bool = true
 @export var launch_enabled: bool = true
-@export var language: String = "ger"
+@export var language: String = "" # of the game
 
 var assets = Assets.new()
 var screen: String = "title"
@@ -221,14 +238,13 @@ var last_action: Dictionary = {}
 var _stack: Array[String] = []
 var _remembered: Dictionary = {}
 var _rows: Array[Control] = []
-var _list: VBoxContainer
-var _header_icon: TextureRect
 var _header_label: Label
 var _status: Label
 var _footer: Label
 var _leaving: bool = false
-var _box_style: StyleBox
-var _box_selected_style: StyleBox
+var _wheel := preload("res://ui/menu_wheel.gd").new()
+var _paper := Control.new() # box behind the entries
+var _age: float = 0.0
 
 
 func _ready() -> void:
@@ -293,13 +309,15 @@ func entries() -> Array:
 		result.append(REBUILD_MENU_ENTRY.duplicate())
 	elif screen == "options": # rebuild: everything as in the original, or with the improvements
 		result.push_front({"key": "", "label": "Spielversion: %s" % GraphicsSettings.describe(GraphicsSettings.current()).style, "id": "version", "icon": "", "enabled": true, "rebuild_extra": true})
+		if Language.available().size() > 1: # menu 0x0b; [A] turns through the languages
+			result.insert(result.size() - 1, {"key": "", "label": "Sprache: %s" % Language.ALL[Language.current()][1], "id": "language", "icon": "", "enabled": true, "rebuild_extra": true})
 	elif screen.begins_with("lan"):
 		result = _lan_entries()
 	elif _lan_hosting() and (screen == "world" or screen.begins_with("track")): # races only
 		result = result.filter(func(e: Dictionary) -> bool: return e.id != "car_builder" and not str(e.id).begins_with("foyer:"))
 	elif screen == "world" and mode == "arcade" and humans >= 2 and GraphicsSettings.improved():
 		# Rebuild-only: own splitscreen track (gameplay/splitscreen_race.gd), 2-4 players.
-		result.insert(result.size() - 2, OWN_TRACK_ENTRY.duplicate())
+		result.insert(5, OWN_TRACK_ENTRY.duplicate())
 	elif screen == "league" and league != null and league.races.size() > 1:
 		var marked: Dictionary = league.races[_marked()]
 		result.insert(2, {"key": "", "label": "Rennen: < %d) %s %d >" % [_marked() + 1, LEAGUE_WORLD_NAMES[int(marked.world)], int(marked.track)], "id": "league_mark", "icon": "", "enabled": true, "rebuild_extra": true})
@@ -505,6 +523,16 @@ func confirm() -> Dictionary:
 		GraphicsSettings.save_settings(changed)
 		_render()
 		last_action = {"kind": "version", "style": changed.style}
+		return last_action
+	elif id == "language":
+		var spoken: Array = Language.available()
+		var chosen: Dictionary = GraphicsSettings.current().duplicate()
+		chosen.language = spoken[(spoken.find(Language.current()) + 1) % spoken.size()]
+		GraphicsSettings.save_settings(chosen)
+		Language.apply()
+		assets.load_strings()
+		_render()
+		last_action = {"kind": "language", "language": chosen.language}
 		return last_action
 	elif id == "graphics":
 		last_action = {"kind": "launch", "scene": "res://ui/graphics_options.tscn"}
@@ -987,7 +1015,7 @@ func open_car_builder() -> Dictionary:
 	var session: Node = LanSession.current(get_tree())
 	if session != null:
 		session.say_here(false)
-	get_tree().root.set_meta(MENU_RETURN_META, {"screen": "world" if session == null else "lan", "humans": humans})
+	get_tree().root.set_meta(MENU_RETURN_META, {"screen": "lan" if session != null else "builder" if screen == "builder" else "world", "humans": humans})
 	_change_scene_after_frame(CAR_BUILDER_SCENE_PATH)
 	return last_action
 
@@ -1003,7 +1031,8 @@ func _restore_return_point() -> void:
 	if str(point.get("screen", "")).begins_with("lan"):
 		open_lan()
 		return
-	show_screen("two_player" if humans == 2 else "one_player")
+	if point.get("screen") != "builder":
+		show_screen("two_player" if humans == 2 else "one_player")
 	show_screen(str(point.get("screen", "world")))
 
 
@@ -1027,6 +1056,9 @@ var _idle: float = 0.0
 
 
 func _process(delta: float) -> void:
+	_age += delta
+	if selected < _rows.size():
+		_rows[selected].add_theme_color_override("font_color", Overlay.chosen_colour(_age))
 	_idle += delta
 	if _idle > DEMO_WAIT and LanSession.current(get_tree()) == null and launch_enabled and visible and not _leaving:
 		start_demo()
@@ -1061,7 +1093,7 @@ func _handle(event: InputEvent) -> bool:
 	elif event.is_action_pressed("ui_accept"):
 		_click("SELECT" if bool(entries()[selected].enabled) else "INVALID")
 		confirm()
-	elif event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode in [KEY_BACKSPACE, KEY_DELETE]): # the hint names that key
 		_click("CANCEL")
 		back()
 	else:
@@ -1117,152 +1149,133 @@ func _label(entry: Dictionary) -> String:
 	return assets.text(str(entry.key))
 
 
+# Places of the menus (0x41DEC0) in parts of a 640 x 480 picture; the other
+# menus stand in the middle.
+const ANCHORS := {"title": 0.7, "one_player": 0.7, "two_player": 0.7, "lan_lobby": 0.7, "world": 0.7, "league": 0.32, "track": 0.42}
+const WHEEL_SCREENS := ["title", "one_player", "two_player", "lan_lobby", "world"] # 0x413188
+const HINT_AT: float = 0.95
+const LOWEST: float = 0.86 # [A] of the entries, longer menus of the rebuild start higher
+
+
 func _build() -> void:
 	var base := ColorRect.new()
 	base.color = Color("0b2a6b")
 	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(base)
-	var background := TextureRect.new()
+	var background: Control = LoadingScreen.whole(range(1, 5).map(func(n: int) -> String: return TEX.background.replace("1.MIP", "%d.MIP" % n)), assets)
 	background.name = "OriginalBackground"
-	background.texture = assets.texture(TEX.background)
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_SCALE
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
-	_box_style = _make_box(assets.texture(TEX.box), Color("1d4fb4"))
-	_box_selected_style = _make_box(assets.texture(TEX.box_selected), Color("c8261e"))
+	_wheel.disc = assets.texture(TEX.wheel)
+	add_child(_wheel)
 
-	var column := VBoxContainer.new()
+	var column := Control.new()
 	column.name = "MenuColumn"
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.offset_top = 40
-	column.offset_bottom = -30
-	column.add_theme_constant_override("separation", 14)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(column)
-
-	# BACKBLUE1 already carries the LEGO / RACERS 2 logo; keep that area free.
-	var title := Control.new()
-	title.name = "LogoSpace"
-	title.custom_minimum_size = Vector2(0, 90)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(title)
-
-	var header := HBoxContainer.new()
-	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_theme_constant_override("separation", 16)
-	column.add_child(header)
-	_header_icon = TextureRect.new()
-	_header_icon.custom_minimum_size = Vector2(84, 84)
-	_header_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_header_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	header.add_child(_header_icon)
-	_header_label = Label.new()
-	_header_label.name = "Header"
-	_style_label(_header_label, 40, Color.WHITE, 8)
-	header.add_child(_header_label)
-
-	var center := CenterContainer.new()
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(center)
-	_list = VBoxContainer.new()
-	_list.name = "Entries"
-	_list.add_theme_constant_override("separation", 8)
-	center.add_child(_list)
-
-	_status = Label.new()
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(_status, 22, Color("ffd21f"), 6)
+	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paper.draw.connect(_draw_box)
+	column.add_child(_paper)
+	_header_label = _new_label("Header", OriginalFont.font(), Overlay.HEADING_COLOUR)
+	column.add_child(_header_label)
+	_status = _new_label("Status", OriginalFont.small(), Color("ffd21f"))
 	column.add_child(_status)
-	_footer = Label.new()
-	_footer.name = "Footer"
-	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_style_label(_footer, 24, Color.WHITE, 6)
+	_footer = _new_label("Footer", OriginalFont.small(), Color.WHITE)
 	column.add_child(_footer)
+	resized.connect(_arrange)
 
 
-
-func _make_box(texture: Texture2D, fallback: Color) -> StyleBox:
-	if texture == null:
-		var flat := StyleBoxFlat.new()
-		flat.bg_color = fallback
-		flat.set_corner_radius_all(14)
-		flat.set_border_width_all(3)
-		flat.border_color = Color.WHITE
-		return flat
-	# 9-slice margin: a quarter of the box edge (the MIP is a rounded box).
-	# REBUILD-ANNAHME, the original draw split is not traced.
-	var style := StyleBoxTexture.new()
-	style.texture = texture
-	var margin: float = texture.get_width() * 0.12
-	style.texture_margin_left = margin
-	style.texture_margin_right = margin
-	style.texture_margin_top = margin
-	style.texture_margin_bottom = margin
-	style.content_margin_left = 18
-	style.content_margin_right = 26
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
-	return style
-
-
-func _style_label(label: Label, size: int, color: Color, outline: int) -> void:
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color("101010"))
-	label.add_theme_constant_override("outline_size", outline)
+func _new_label(called: String, font: Font, colour: Color) -> Label:
+	var label := Label.new()
+	label.name = called
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", font)
+	label.add_theme_color_override("font_color", colour)
+	return label
 
 
 func _render() -> void:
 	var definition: Dictionary = SCREENS[screen]
 	_header_label.text = assets.text(str(definition.header)) if screen != "title" else assets.text("MAIN_MENU")
-	var icon_key: String = str(definition.icon)
-	_header_icon.texture = assets.texture(TEX[icon_key]) if not icon_key.is_empty() else null
-	_header_icon.visible = _header_icon.texture != null
 	_footer.text = _button_hint(assets.text("UDS_XC_TB"))
 	for row in _rows:
 		row.queue_free()
 	_rows.clear()
 	var index: int = 0
 	for entry: Dictionary in entries():
-		var row := PanelContainer.new()
-		row.name = "Entry%d" % index
-		row.custom_minimum_size = Vector2(560, 78)
+		var row: Label = _new_label("Entry%d" % index, OriginalFont.small(), Color.WHITE)
+		row.text = _label(entry)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.gui_input.connect(_on_row_input.bind(index))
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 14)
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(line)
-		var icon := TextureRect.new()
-		icon.custom_minimum_size = Vector2(66, 66)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var entry_icon: String = str(entry.get("icon", ""))
-		if not entry_icon.is_empty():
-			icon.texture = assets.texture(TEX[entry_icon])
-		line.add_child(icon)
-		var text := Label.new()
-		text.text = _label(entry)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_style_label(text, 32 if not entry.get("rebuild_extra", false) else 22, Color.WHITE if bool(entry.enabled) else Color("9aa6b8"), 7)
-		line.add_child(text)
-		_list.add_child(row)
+		_paper.add_child(row)
 		_rows.append(row)
 		index += 1
+	_arrange()
 	_render_selection()
 
 
+# Puts the texts where the original has them.
+func _arrange() -> void:
+	var unit: Vector2 = Overlay.unit(size)
+	var middle: float = size.x * 0.5 + (float(ANCHORS.get("track" if screen.begins_with("track") else screen, 0.5)) - 0.5) * unit.x
+	var top: float = minf(0.5 + Overlay.HEADING, LOWEST - Overlay.ROW * _rows.size())
+	# A text wider than the picture has room for makes all of them smaller.
+	var room: float = 2.0 * (minf(middle, size.x - middle) - Overlay.PLAIN_BOX[1] * unit.x) * 0.98
+	var letters: float = OriginalFont.SMALL_EM
+	for row: Label in _rows:
+		letters = minf(letters, OriginalFont.SMALL_EM * room / maxf(_wide(row, OriginalFont.SMALL_EM), 1.0))
+	_put(_header_label, Vector2(middle, top), OriginalFont.EM * Overlay.HEADING_SCALE)
+	for i: int in range(_rows.size()):
+		_put(_rows[i], Vector2(middle, top + Overlay.ROW * (i + 1)), letters)
+	_put(_footer, Vector2(size.x * 0.5, HINT_AT), OriginalFont.SMALL_EM * Overlay.HINT_SCALE)
+	_put(_status, Vector2(size.x * 0.5, HINT_AT - 0.02), OriginalFont.SMALL_EM * Overlay.HINT_SCALE)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_status.position = Vector2(size.x * 0.04, 0.0)
+	_status.size = Vector2(size.x * 0.92, (HINT_AT - 0.03) * size.y)
+	_paper.queue_redraw()
+
+
+func _wide(label: Label, letters: float) -> float:
+	return label.get_theme_font("font").get_string_size(Language.say(label.text), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(roundi(letters * size.y / 480.0), 1)).x
+
+
+func _put(label: Label, at: Vector2, letters: float) -> void:
+	label.add_theme_font_size_override("font_size", maxi(roundi(letters * size.y / 480.0), 1))
+	label.size = Vector2(_wide(label, letters), Overlay.ROW * size.y)
+	label.position = Vector2(at.x, at.y * size.y) - label.size * 0.5
+
+
+func _draw_box() -> void:
+	var inside: Rect2 = _header_label.get_rect()
+	for row: Label in _rows:
+		inside = inside.merge(row.get_rect())
+	Overlay.draw_boxes(_paper, assets, inside, Overlay.PLAIN_BOX)
+
+
+# The chosen entry breathes in its colour, its symbol comes to the front of the wheel.
 func _render_selection() -> void:
+	var list: Array = entries()
 	for index in range(_rows.size()):
-		_rows[index].add_theme_stylebox_override("panel", _box_selected_style if index == selected else _box_style)
-		_rows[index].scale = Vector2.ONE
+		_rows[index].add_theme_color_override("font_color", Overlay.chosen_colour(_age) if index == selected else Color.WHITE if bool(list[index].enabled) else Color("9aa6b8"))
+	var icons: Array = []
+	if screen in WHEEL_SCREENS:
+		for entry: Dictionary in list:
+			var icon: String = str(entry.get("icon", ""))
+			if not icon.is_empty() and not icons.has(icon):
+				icons.append(icon)
+	var front: int = 0
+	for step: int in range(list.size()): # an entry without symbol shows the next one
+		var place: int = icons.find(str(list[(selected + step) % list.size()].get("icon", "")))
+		if place >= 0:
+			front = place
+			break
+	_wheel.set_symbols(icons.map(func(icon: String) -> Texture2D: return assets.texture(TEX[icon])), front)
 
 
 # Original footer glyph tokens. ~~X / ~~T resolve to the original PC button
@@ -1279,6 +1292,7 @@ func _on_row_input(event: InputEvent, index: int) -> void:
 		_render_selection()
 		_click("UPDOWN")
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_click("SELECT" if bool(entries()[index].enabled) else "INVALID")
 		selected = index
 		_render_selection()
 		confirm()

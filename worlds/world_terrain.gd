@@ -143,6 +143,8 @@ func load_terrain(id: String) -> Dictionary:
 	vertices.resize(GRID * GRID)
 	_heights.resize(GRID * GRID)
 	for i: int in range(GRID * GRID):
+		if i % GRID == 0:
+			preload("res://ui/loading_screen.gd").tick()
 		var y: float = raw.decode_u16(i * 2) * _scale.y + _translation.y
 		_heights[i] = y
 		vertices[i] = Vector3((i % GRID - 256.0) * _scale.x + _translation.x, y, (i / GRID - 256.0) * _scale.z + _translation.z)
@@ -158,6 +160,7 @@ func load_terrain(id: String) -> Dictionary:
 	var normals := PackedVector3Array()
 	normals.resize(GRID * GRID)
 	for z: int in range(GRID):
+		preload("res://ui/loading_screen.gd").tick()
 		for x: int in range(GRID):
 			var hl: float = _heights[z * GRID + maxi(x - 1, 0)]
 			var hr: float = _heights[z * GRID + mini(x + 1, GRID - 1)]
@@ -175,6 +178,7 @@ func load_terrain(id: String) -> Dictionary:
 	var at: int = 0
 	hole_cells = 0
 	for z: int in range(GRID - 1):
+		preload("res://ui/loading_screen.gd").tick()
 		for x: int in range(GRID - 1):
 			var a: int = z * GRID + x
 			if proven:
@@ -221,6 +225,8 @@ func load_terrain(id: String) -> Dictionary:
 	var faces := PackedVector3Array()
 	faces.resize(indices.size())
 	for k: int in range(indices.size()):
+		if k % 4096 == 0:
+			preload("res://ui/loading_screen.gd").tick()
 		faces[k] = vertices[indices[k]]
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
@@ -317,6 +323,7 @@ func _build_material(root: String, manifest: Dictionary) -> Dictionary:
 	var layer_of := {}
 	var images: Array[Image] = []
 	for n: int in numbers:
+		preload("res://ui/loading_screen.gd").tick()
 		var img := Image.load_from_file(root + str(textures[str(n)].file))
 		if img == null or img.is_empty():
 			return {"ok": false, "error": "Textur %d fehlt" % n}
@@ -351,6 +358,7 @@ func _build_material(root: String, manifest: Dictionary) -> Dictionary:
 		if bytes.size() != POINTS * POINTS * 8:
 			return {"ok": false, "error": "Punktsatz %d ungueltig" % index}
 		for z: int in range(POINTS):
+			preload("res://ui/loading_screen.gd").tick()
 			for x: int in range(POINTS):
 				var word := bytes.decode_u16((z * POINTS + x) * 8 + 6)
 				_slot_weights[index * POINTS * POINTS + z * POINTS + x] = word

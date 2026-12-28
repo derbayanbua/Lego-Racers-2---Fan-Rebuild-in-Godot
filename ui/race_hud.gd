@@ -84,7 +84,7 @@ func setup(owner_race: Node, player_index: int) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if _assets == null:
 		_assets = Assets.new()
-		if not _assets.load_strings("ger"):
+		if not _assets.load_strings():
 			_assets.load_strings("bri")
 
 

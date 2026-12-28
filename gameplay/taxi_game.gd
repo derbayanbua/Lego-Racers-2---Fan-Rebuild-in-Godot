@@ -35,7 +35,7 @@ func setup(world_id: String, variant: int = 0, _layers = null) -> Dictionary:
 	add_child(bubble)
 	target = int(RULES[world_id][variant][0])
 	time_left = float(RULES[world_id][variant][1])
-	if not _texts.load_strings("ger"):
+	if not _texts.load_strings():
 		_texts.load_strings("bri")
 	var data = LH.load_objects(str(WorldCache.resolve_world_objects_bundle().get("root", "")) + "objects.json")
 	if not data is Dictionary:

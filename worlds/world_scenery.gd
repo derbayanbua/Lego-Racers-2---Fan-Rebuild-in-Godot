@@ -91,6 +91,7 @@ static func build(parent: Node3D, objects_data: Dictionary, supervisor: String, 
 	var gate_objects := 0
 	var missing := 0
 	for p: Dictionary in objects_data.get("placements", []) + _road_placements(spinner_records):
+		preload("res://ui/loading_screen.gd").tick()
 		var cls: String = str(p.get("class", ""))
 		var gate: bool = cls == "cCheckPoint" and str(p.get("parent", "")) == supervisor
 		if (not CLASSES.has(cls) and not gate) or not p.get("model_gltf_exists", false):
@@ -145,6 +146,7 @@ static func build(parent: Node3D, objects_data: Dictionary, supervisor: String, 
 		culler = WorldObjects._make_culler("world-terrains-v1/" + terrain_id)
 	var stats := {"multimeshes": 0, "duplicated": 0, "occludable": 0}
 	for key: String in batched:
+		preload("res://ui/loading_screen.gd").tick()
 		var proto: Node3D = cache[key]
 		if WorldObjects._instanceable(proto):
 			WorldObjects._add_instanced(root, proto, batched[key], culler, stats)

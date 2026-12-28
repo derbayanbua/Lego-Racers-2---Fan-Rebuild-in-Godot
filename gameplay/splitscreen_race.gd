@@ -163,6 +163,8 @@ func _ready() -> void:
 	_apply_layout()
 	_start_music()
 	ready_for_race = true
+	for i: int in _local_indices():
+		players[i].viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_update_cameras(1.0)
 	_update_huds()
 	if lan != null:
@@ -497,7 +499,7 @@ func _build_player_view(index: int) -> Dictionary:
 	_view_root.add_child(container)
 	var viewport := SubViewport.new()
 	# No own_world_3d: inherit the single shared World3D and physics simulation.
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED # until all is built, the loading bar draws in between
 	viewport.handle_input_locally = false
 	# Per-view anti-aliasing, 3D render scale and filtering from the graphics
 	# options (shared/graphics_settings.gd); view distance scales the far plane.

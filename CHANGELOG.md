@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0 (28.12.2026)
+
+**DE**
+- **Sprache wählbar:** Deutsch oder Englisch unter Optionen → Sprache, sofort umgeschaltet. Beim ersten Start gilt die Sprache
+  des Rechners, sonst Englisch. Übersetzt sind auch die Texte, die der Nachbau ergänzt. Gesprochen wird weiterhin in einer Sprache.
+- **Menüs wie im Original:** blauer Steinhintergrund, Kasten mit Schatten, Originalschrift und das drehende Rad mit den
+  Symbolen. Das Hauptmenü hat wieder den Punkt „Baumenü“ mit Figur und Auto, die Untermenüs haben „Ende“.
+- **Ladebildschirm:** Balken und Equalizer laufen beim Laden mit; das Fenster gilt dabei nicht mehr als eingefroren.
+- Rücktaste und Entf führen in den Menüs zurück.
+
+**EN**
+- **Choice of language:** German or English under Options → Language, changed at once. The first start uses the language of the
+  computer, otherwise English. Texts added by the rebuild are translated too. The voices still come in one language.
+- **Menus as in the original:** blue brick background, box with shadow, the original lettering and the turning wheel with its
+  symbols. The main menu has its "Builder" entry with character and car again, submenus have "Exit".
+- **Loading screen:** bar and equaliser move while loading, and the window no longer counts as frozen.
+- Backspace and Delete go back in the menus.
+
 ## 1.1.0 (28.12.2026)
 
 **DE**

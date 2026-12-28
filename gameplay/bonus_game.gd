@@ -72,7 +72,7 @@ func setup(world_id: String, variant: int = 0, layers = null) -> Dictionary:
 	target = int(RULES[world_id][variant][0])
 	time_left = float(RULES[world_id][variant][1])
 	_balloons = world_id == "arctic"
-	if not _texts.load_strings("ger"):
+	if not _texts.load_strings():
 		_texts.load_strings("bri")
 	var models: Dictionary = WorldCache._resolve_bundle("source-models-gltf-v1")
 	var file: String = str(models.get("root", "")) + "models/GAME_DATA/COMMON/MODELS/PICKUPS/BONUS_%s.gltf" % ("XALAX" if world_id == "carcraze" else world_id.to_upper())

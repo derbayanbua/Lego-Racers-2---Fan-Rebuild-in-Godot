@@ -88,7 +88,7 @@ func _ready() -> void:
 	_whirr.volume_db = linear_to_db(0.25)
 	add_child(_whirr)
 	strings = LegoStrings.new()
-	var loaded: Dictionary = strings.load_language("ger")
+	var loaded: Dictionary = strings.load_language()
 	if not loaded.get("ok", false):
 		load_errors.append("Texttabelle: " + str(loaded.get("error", "")))
 	_start_next_script()

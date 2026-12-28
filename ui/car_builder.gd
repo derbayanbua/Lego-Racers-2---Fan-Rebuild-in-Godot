@@ -30,7 +30,7 @@ const DECK_HEIGHT := 0.8
 
 @export var store_dir: String = CustomCars.DEFAULT_DIR
 @export var return_enabled: bool = true
-@export var language: String = "ger"
+@export var language: String = "" # of the game
 
 var assets = Assets.new()
 var store

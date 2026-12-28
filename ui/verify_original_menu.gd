@@ -32,14 +32,27 @@ func _run() -> void:
 	await process_frame
 	var a = menu.assets
 	check(a.has_strings() and a.strings_language == "ger", "original German strings loaded from lego-strings-v1")
-	check(menu.screen == "title" and menu.visible_labels() == [a.text("ONEPLAYER"), a.text("MULTIPLAYER"), a.text("NETWORK"), a.text("OPTIONS"), a.text("EXIT"), "Rebuild-Menü"], "title entries use original strings")
+	check(menu.screen == "title" and menu.visible_labels() == [a.text("ONEPLAYER"), a.text("MULTIPLAYER"), a.text("NETWORK"), a.text("BUILDER"), a.text("OPTIONS"), a.text("EXIT"), "Rebuild-Menü"], "title entries use original strings")
 	check(menu.visible_labels()[0] == "Ein Spieler" and menu.visible_labels()[1] == "Zwei spieler", "title labels are the literal original German text")
 	check(not menu.visible_labels().any(func(label: String) -> bool: return label.begins_with("[")), "no missing string keys on title")
-	for key: String in ["background", "box", "box_selected", "one_player", "two_player"]:
+	for key: String in ["background", "box", "wheel", "builder", "one_player", "two_player"]:
 		check(menu.assets.texture(menu.TEX[key]) != null, "original texture loads: " + key)
 	var bg_report: Dictionary = a.texture_report.get(menu.TEX.background, {})
 	check(str(bg_report.get("bundle", "")) == "frontend-textures-v1" and str(bg_report.get("file", "")).begins_with("../original-textures-upscaled-v1/pixels/"), "background comes from the 4x upscaled pixels (frontend subset)")
 	check(menu.get_node("MenuColumn/Footer").text.contains("Enter"), "footer resolves UDS_XC_TB with original PC button name")
+
+	# The chosen entry's symbol stands large at the front of the wheel, the one behind small.
+	var Wheel = preload("res://ui/menu_wheel.gd")
+	check(is_equal_approx(Wheel.place(0.0)[1], 2.5) and is_equal_approx(Wheel.place(PI)[1], 0.5) and Wheel.place(0.0)[0].distance_to(Vector2(0.2606, 0.6922)) < 0.001, "front and back of the symbol wheel")
+	_press(menu, &"ui_down")
+	for _i in range(90):
+		await process_frame
+	check(menu._wheel._sets[0].size() == 5 and absf(angle_difference(menu._wheel._turns[0], TAU / 5.0)) < 0.01, "the wheel turns to the chosen entry")
+	_press(menu, &"ui_up")
+	for row: Control in menu._rows:
+		check(Rect2(Vector2.ZERO, menu.size).encloses(row.get_rect()), "entry %s is on the picture" % row.text)
+	menu.show_screen("builder")
+	check(menu.visible_labels() == [a.text("CHARACTER"), a.text("CAR"), a.text("EXIT")] and menu.back() == "title", "menu 0x04 leads to both builders")
 
 	# 1 Player = source state 2.
 	_press(menu, &"ui_accept")
@@ -47,14 +60,14 @@ func _run() -> void:
 	check(menu.header_text() == a.text("ONEPLAYER"), "state-2 header is ONEPLAYER (ordinal 100)")
 	check(menu.visible_labels() == [a.text("ADVENTURE"), a.text("ARCADE"), a.text("BESTTIMES"), a.text("TIMEATTACK"), a.text("BONUSGAME"), a.text("EXIT")], "state-2 entries follow source text order 103,104,105,106,321,6")
 	_press(menu, &"ui_accept")
-	check(menu.screen == "adventure" and menu.visible_labels() == [a.text("NEWADVGAME"), a.text("LOADADVGAME")], "Adventure opens New/Load Adventure")
+	check(menu.screen == "adventure" and menu.visible_labels() == [a.text("NEWADVGAME"), a.text("LOADADVGAME"), a.text("EXIT")], "Adventure opens New/Load Adventure")
 	check(menu.confirm().get("kind") == "enter_name" and is_instance_valid(menu.name_entry), "New Adventure asks for the name first")
 	menu.name_entry.confirm()
 	var story: Dictionary = menu.last_action
 	check(story.get("kind") == "story" and story.get("scene") == "res://gameplay/story/story_scene.tscn", "New Adventure starts with the first film")
 	var over := InputEventMouseMotion.new()
 	menu._rows[1].gui_input.emit(over)
-	check(menu.selected == 1 and menu._rows[1].get_theme_stylebox("panel") == menu._box_selected_style, "the entry under the mouse is marked")
+	check(menu.selected == 1 and menu._rows[1].get_theme_color("font_color") != Color.WHITE and menu._rows[0].get_theme_color("font_color") == Color.WHITE, "the entry under the mouse is marked")
 	menu.selected = 1
 	menu.confirm()
 	check(menu.screen == "load" and menu.visible_labels().back() == a.text("EXIT"), "Load Adventure opens the load list ending with EXIT")
@@ -85,7 +98,7 @@ func _run() -> void:
 	check(menu.visible_labels()[0] == a.text("WRLD_SANDY"), "first world is Sandy Bay")
 	_press(menu, &"ui_accept")
 	check(menu.screen == "track", "Sandy Bay opens the track choice")
-	check(menu.visible_labels() == [a.text("TRK_NM_SAN1"), a.text("TRK_NM_SAN2"), a.text("TRK_NM_SAN3"), a.text("TRK_NM_SAN4")], "tracks 1-4 carry the original Sandy track names")
+	check(menu.visible_labels() == [a.text("TRK_NM_SAN1"), a.text("TRK_NM_SAN2"), a.text("TRK_NM_SAN3"), a.text("TRK_NM_SAN4"), a.text("EXIT")], "tracks 1-4 carry the original Sandy track names")
 	for track: int in [1, 2, 3, 4]:
 		menu.selected = track - 1
 		# The laps menu 0x1d follows the track choice, the cursor on the track's own number (0x53EE64).

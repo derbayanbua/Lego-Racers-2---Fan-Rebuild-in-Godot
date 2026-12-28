@@ -54,7 +54,7 @@ func setup(owner_race, world_id: String, data: Dictionary, records: Array, layer
 	_data = data
 	_records = records
 	var strings = preload("res://gameplay/story/lego_strings.gd").new()
-	strings.load_language("ger")
+	strings.load_language()
 	_word = strings.text("TALK")
 	add_child(bubble)
 	_layers = layers
