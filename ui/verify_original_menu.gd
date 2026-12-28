@@ -32,7 +32,7 @@ func _run() -> void:
 	await process_frame
 	var a = menu.assets
 	check(a.has_strings() and a.strings_language == "ger", "original German strings loaded from lego-strings-v1")
-	check(menu.screen == "title" and menu.visible_labels() == [a.text("ONEPLAYER"), a.text("MULTIPLAYER"), a.text("OPTIONS"), a.text("EXIT"), "Rebuild-Menü"], "title entries use original strings")
+	check(menu.screen == "title" and menu.visible_labels() == [a.text("ONEPLAYER"), a.text("MULTIPLAYER"), a.text("NETWORK"), a.text("OPTIONS"), a.text("EXIT"), "Rebuild-Menü"], "title entries use original strings")
 	check(menu.visible_labels()[0] == "Ein Spieler" and menu.visible_labels()[1] == "Zwei spieler", "title labels are the literal original German text")
 	check(not menu.visible_labels().any(func(label: String) -> bool: return label.begins_with("[")), "no missing string keys on title")
 	for key: String in ["background", "box", "box_selected", "one_player", "two_player"]:

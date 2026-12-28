@@ -11,6 +11,7 @@ const MAX_RACES: int = 10
 var races: Array = []   # [{world, track, laps}]
 var index: int = 0      # next race (+0x1a70)
 var wins_p1: int = 0    # +0x1a74
+var wins: Array = []    # by participant, for more than two players (network races)
 
 
 func add(world: int, track: int, laps: int) -> bool:
@@ -47,6 +48,7 @@ func add_random(unlocked_worlds: Array, rng: RandomNumberGenerator) -> bool:
 func start() -> void:
 	index = 0
 	wins_p1 = 0
+	wins = []
 
 
 func current() -> Dictionary:
@@ -54,7 +56,10 @@ func current() -> Dictionary:
 
 
 # After a race: winner_is_player1 when place 1 is the first participant.
-func record(winner_is_player1: bool) -> void:
+func record(winner_is_player1: bool, winner: int = 0) -> void:
+	while wins.size() <= winner:
+		wins.append(0)
+	wins[winner] += 1
 	if winner_is_player1:
 		wins_p1 += 1
 	index += 1
@@ -66,6 +71,31 @@ func wins_p2() -> int:
 
 func has_next() -> bool:
 	return index < races.size()
+
+
+func wins_of(participant: int) -> int:
+	return int(wins[participant]) if participant < wins.size() else 0
+
+
+# A participant is gone, the others move up.
+func drop(participant: int) -> void:
+	if participant < wins.size():
+		wins.remove_at(participant)
+
+
+func to_state() -> Dictionary:
+	return {"races": races, "index": index, "wins_p1": wins_p1, "wins": wins}
+
+
+static func from_state(state: Dictionary):
+	var made = new()
+	for race: Variant in state.get("races", []):
+		if race is Dictionary:
+			made.add(clampi(int(race.get("world", 0)), 0, 4), clampi(int(race.get("track", 1)), 1, 5), clampi(int(race.get("laps", 1)), 1, 99))
+	made.index = clampi(int(state.get("index", 0)), 0, made.races.size())
+	made.wins_p1 = int(state.get("wins_p1", 0))
+	made.wins = state.get("wins", []).map(func(n): return int(n))
+	return made
 
 
 func score_heading_key() -> String:

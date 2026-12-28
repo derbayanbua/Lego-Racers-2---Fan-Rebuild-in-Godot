@@ -83,7 +83,7 @@ func _ready() -> void:
 	add_child(word)
 	var player := Label.new()
 	player.name = "PlayerName"
-	player.text = preload("res://shared/player_settings.gd").of(0).name
+	player.text = preload("res://shared/player_settings.gd").own(0).name
 	player.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	player.anchor_right = 1.0
 	player.anchor_top = 0.40

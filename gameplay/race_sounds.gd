@@ -146,7 +146,7 @@ func hum(index: int) -> void:
 func _add_car(player: Dictionary) -> void:
 	var car := {"loops": {}, "skid": 0.0, "turbo": 0.0, "hum": 0.0, "kind": -1, "frame": 0.0, "gate": null, "lap": 0, "done": false}
 	cars[player.index] = car
-	if player.human:
+	if player.has("viewport"): # plays at this computer
 		player.viewport.audio_listener_enable_3d = true
 	if player.vehicle.has_node("Boss"):
 		return # runs, has no engine
@@ -203,7 +203,7 @@ func _physics_process(delta: float) -> void:
 		if not cars.has(player.index):
 			_add_car(player)
 		_tick_car(cars[player.index], player.vehicle, delta)
-		if player.human:
+		if player.has("viewport"):
 			_tick_signals(cars[player.index], player)
 	if race.explore != null:
 		if race.explore.bricks.size() < _hidden:
@@ -263,7 +263,7 @@ func _tick_signals(car: Dictionary, player: Dictionary) -> void:
 	if race.has_method("is_explore") and (race.is_explore() or race.is_bonus()):
 		return
 	var state: Dictionary = player.race.snapshot()
-	if player.index == 0:
+	if player.index == (0 if race.get("lan") == null else race.lan.me):
 		var counting: bool = state.phase == "countdown" and race.signal_step > 0.0
 		var count: int = ceili(float(state.countdown_remaining_seconds) / race.signal_step) if counting else 0
 		if count != _count:

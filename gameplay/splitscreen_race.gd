@@ -134,10 +134,20 @@ var cameras := FilmCameras.new() # beside the track
 var replay := preload("res://gameplay/race_replay.gd").new()
 var _worth := PackedInt32Array() # how worth filming each car is
 var _skip_down: bool = true
+const LanSession = preload("res://network/lan_session.gd")
+const LanRace = preload("res://network/lan_race.gd")
+var lan = null # LanRace: the other players sit at other computers
 
 
 func _ready() -> void:
 	_read_config()
+	if _race_config.has("lan"):
+		var session: Node = LanSession.current(get_tree())
+		if session == null or not session.in_race: # the host is gone already
+			_to_main_menu.call_deferred()
+			return
+		lan = LanRace.new()
+		lan.setup(self, session, _race_config)
 	_build_view_root()
 	var loaded: Dictionary = await _build_track()
 	if not loaded.get("ok", false):
@@ -155,12 +165,19 @@ func _ready() -> void:
 	ready_for_race = true
 	_update_cameras(1.0)
 	_update_huds()
+	if lan != null:
+		lan.say_loaded()
 	if is_demo():
 		_film_only(true)
 		_status_label.visible = true
 		_status_label.text = _race_menu().t("HUD_PRESS").replace("~~X", "ENTER")
 	if OS.get_cmdline_user_args().has(_smoke_flag()):
 		call_deferred("_run_export_smoke", loaded)
+
+
+func _exit_tree() -> void:
+	if lan != null:
+		lan.close()
 
 
 func _read_config() -> void:
@@ -387,14 +404,14 @@ func _spawn_players() -> Dictionary:
 			"finish_time": 0.0,
 			"place": 0,
 		}
-		if human:
+		if human and (lan == null or index == lan.me):
 			var view: Dictionary = _build_player_view(index)
 			entry.camera = view.camera
 			entry.hud = view.hud
 			entry.banner = view.banner
 			entry.container = view.container
 			entry.viewport = view.viewport
-		else:
+		elif not human:
 			# Lanes spread the opponents across the road instead of one file.
 			var lane: float = (float((index - player_count) % 3) - 1.0) * 0.3
 			entry.ai = AiDriver.new(ai_route, ai_skill, float(_vehicle_tuning().max_forward_speed), lane)
@@ -531,6 +548,27 @@ func _human_indices() -> Array[int]:
 	return result
 
 
+# Players at this computer, each has a view of its own.
+func _local_indices() -> Array[int]:
+	if lan == null:
+		return _human_indices()
+	var own: Array[int] = [lan.me]
+	return own
+
+
+func _view_count() -> int:
+	return player_count if lan == null else 1
+
+
+# This computer drives the race; false = it shows what the host tells.
+func _leads() -> bool:
+	return lan == null or lan.host
+
+
+func _may_restart() -> bool:
+	return lan == null or lan.host and lan.running
+
+
 # 1 player: full screen. 2: horizontal split by default, vertical on F2.
 # 3: one wide view on top, two below. 4: 2x2.
 func _apply_layout() -> void:
@@ -540,7 +578,7 @@ func _apply_layout() -> void:
 	if total.x <= 0.0 or total.y <= 0.0:
 		total = Vector2(get_viewport().size)
 	var rects: Array[Rect2] = _layout_rects(total)
-	var humans: Array[int] = _human_indices()
+	var humans: Array[int] = _local_indices()
 	for slot: int in range(humans.size()):
 		var container: SubViewportContainer = players[humans[slot]].container
 		var rect: Rect2 = rects[slot]
@@ -557,7 +595,7 @@ func _layout_rects(total: Vector2) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	var half_x: float = total.x * 0.5
 	var half_y: float = total.y * 0.5
-	match _human_indices().size():
+	match _local_indices().size():
 		1:
 			rects.append(Rect2(Vector2.ZERO, total))
 		2:
@@ -654,6 +692,8 @@ func _physics_process(delta: float) -> void:
 		_tick_replay(delta)
 		return
 	_assign_pads()
+	if lan != null and not _lan_tick(delta):
+		return
 	for index: int in range(players.size()):
 		var player: Dictionary = players[index]
 		var vehicle = player.vehicle
@@ -716,6 +756,35 @@ func _physics_process(delta: float) -> void:
 		return
 	_watch_result(delta)
 	_after_tick(delta)
+	if lan != null:
+		lan.send_state(delta)
+
+
+# True when the race goes on here: at the host, once everybody has loaded.
+func _lan_tick(delta: float) -> bool:
+	if lan.host:
+		if lan.ready_to_go():
+			return true
+		_status_label.visible = true
+		_status_label.text = "Warte auf die Mitspieler ..."
+	else:
+		players[lan.me].look_back = _action_down(lan.me, "drop")
+		lan.say_input(_player_input(lan.me), _action_down(lan.me, "fire"), players[lan.me].look_back)
+		if lan.show(delta):
+			if not _under_way and players[0].race.snapshot().phase != "countdown":
+				_under_way = true
+				_on_start()
+			_update_huds()
+			_worth = cameras.importance(players, weapons.states if weapons != null else [], standings()[0], delta)
+			_watch_result(delta)
+			_shown_tick(delta)
+	_handle_global_keys()
+	return false
+
+
+# Hook: _after_tick of a computer that only shows the race.
+func _shown_tick(_delta: float) -> void:
+	pass
 
 
 # What an opponent steers clear of besides cars: flying weapons and loose
@@ -774,7 +843,7 @@ func _on_start() -> void:
 
 # Views without displays.
 func _film_only(on: bool) -> void:
-	for index: int in _human_indices():
+	for index: int in _local_indices():
 		for part: Node in players[index].viewport.get_children():
 			if part is Control and (part != players[index].hud or not RaceHud.available()):
 				part.visible = not on
@@ -836,8 +905,9 @@ func _process(delta: float) -> void:
 func _assign_pads() -> void:
 	var connected: Array = _connected_pads()
 	var claimed: Dictionary = {}
+	var own: Array[int] = _local_indices()
 	for player: Dictionary in players:
-		if not player.human:
+		if not own.has(player.index):
 			continue
 		var device: int = int(player.pad_device)
 		if device >= 0 and connected.has(device) and not claimed.has(device):
@@ -849,14 +919,14 @@ func _assign_pads() -> void:
 	# (controller 0 -> player 1, controller 1 -> player 2), then any free pad.
 	var ordinal: int = -1
 	for player: Dictionary in players:
-		if not player.human:
+		if not own.has(player.index):
 			continue
 		ordinal += 1
 		if int(player.pad_device) < 0 and connected.has(ordinal) and not claimed.has(ordinal):
 			claimed[ordinal] = true
 			player.pad_device = ordinal
 	for player: Dictionary in players:
-		if not player.human or int(player.pad_device) >= 0:
+		if not own.has(player.index) or int(player.pad_device) >= 0:
 			continue
 		for device: int in connected:
 			if not claimed.has(device):
@@ -879,6 +949,8 @@ func _connected_pads() -> Array:
 
 
 func _player_input(index: int) -> int:
+	if _is_elsewhere(index):
+		return lan.inputs[index].packed
 	return _drive_input(index) | (_turbo_bit(index) << 8)
 
 
@@ -886,7 +958,18 @@ func _turbo_bit(index: int) -> int:
 	return 0x10 if _action_down(index, "turbo") else 0
 
 
+# Keys of a player at another computer; the own ones rest while the menu is open.
+func _is_elsewhere(index: int) -> bool:
+	return lan != null and (index != lan.me or _lan_menu_open())
+
+
+func _lan_menu_open() -> bool:
+	return lan != null and race_menu != null and race_menu.visible
+
+
 func _action_down(index: int, action: String) -> bool:
+	if _is_elsewhere(index):
+		return lan.pressed(index, action)
 	var device: int = int(players[index].pad_device)
 	return PlayerSettings.key_down(index, action) or device >= 0 and Input.is_joy_button_pressed(device, PlayerSettings.of(index).pad[action])
 
@@ -982,8 +1065,11 @@ func _next_place() -> int:
 # ---------------------------------------------------------------- controls
 
 func _handle_global_keys() -> void:
+	if _lan_menu_open(): # the race goes on behind it
+		_menu_down = true # the key that closes the menu does not open it again
+		return
 	var restart_down: bool = Input.is_physical_key_pressed(KEY_F5)
-	if restart_down and not _restart_down:
+	if restart_down and not _restart_down and _may_restart():
 		restart_race()
 	_restart_down = restart_down
 	var layout_down: bool = Input.is_physical_key_pressed(KEY_F2)
@@ -1004,11 +1090,15 @@ func _handle_global_keys() -> void:
 	_menu_down = menu_down
 	# Per-player unstick: each human slot resets only its own car.
 	const RESET_KEYS: Array[int] = [KEY_1, KEY_2, KEY_3, KEY_4]
-	for index: int in _human_indices():
-		var down: bool = Input.is_physical_key_pressed(RESET_KEYS[index])
-		if down and not _reset_down[index]:
-			reset_player(index)
-		_reset_down[index] = down
+	var own: Array[int] = _local_indices()
+	for slot: int in range(own.size()):
+		var down: bool = Input.is_physical_key_pressed(RESET_KEYS[slot])
+		if down and not _reset_down[slot]:
+			if _leads():
+				reset_player(own[slot])
+			else:
+				lan.say_reset()
+		_reset_down[slot] = down
 
 
 func reset_player(index: int, line_index: int = -1) -> Dictionary:
@@ -1031,6 +1121,11 @@ func reset_player(index: int, line_index: int = -1) -> Dictionary:
 func restart_race() -> Dictionary:
 	if not ready_for_race:
 		return {"valid": false, "error": "splitscreen not ready"}
+	if lan != null:
+		if race_menu != null:
+			race_menu.close()
+		if lan.host:
+			lan.say_restart()
 	for player: Dictionary in players:
 		player.vehicle.set_race_frozen(false)
 		player.vehicle.make_whole()
@@ -1136,8 +1231,8 @@ func _on_award(_kind: String) -> void:
 
 
 func open_pause() -> void:
-	_race_menu().open_pause(_menu_mode(), _can_restart(), _can_explore())
-	get_tree().paused = true
+	_race_menu().open_pause(_menu_mode(), _can_restart() and _may_restart(), _can_explore())
+	get_tree().paused = lan == null
 
 
 func _on_guide(_world: int) -> void:
@@ -1168,6 +1263,12 @@ func _on_race_menu(action: String) -> void:
 			_result_wait = -1.0
 			_next_race()
 		"quit", "continue":
+			if lan != null and lan.host:
+				ready_for_race = false
+				lan.session.to_lobby()
+				return
+			if lan != null:
+				lan.session.leave()
 			if return_to_main_menu().get("ok", false):
 				ready_for_race = false
 
@@ -1198,6 +1299,11 @@ func _win_film() -> bool:
 
 # The action replay is offered except after a battle or a bonus game (0x4B9280).
 func _open_result(next: bool = _has_next_race()) -> void:
+	if lan != null: # shortcut: no replay, it would stop the host; let every computer play its own once wanted
+		_race_menu().open_result(next, _result_heading(), (["Platz %d" % players[lan.me].place] if hud_kind() == "race" else []) + _result_lines() + ([] if lan.host else ["Der Gastgeber entscheidet, wie es weitergeht."]))
+		if not lan.host:
+			race_menu.entries = [race_menu.entries.back()]
+		return
 	_race_menu().open_result(next, _result_heading(), _result_lines(), replay.length() > 0.0 and hud_kind() not in ["battle", "bonus"],
 		_in_adventure(), _explorable_after())
 
@@ -1213,8 +1319,12 @@ func _to_main_menu() -> Dictionary:
 		return {"ok": false, "error": "main menu scene missing"}
 	# Splitscreen comes back to the splitscreen menu (ui/original_menu.gd _restore_return_point).
 	if player_count >= 2:
-		get_tree().root.set_meta(&"lr2_menu_return", {"screen": "two_player", "humans": 2})
-	var changed: int = get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
+		get_tree().root.set_meta(&"lr2_menu_return", {"screen": "two_player" if not _race_config.has("lan") else "lan", "humans": 2})
+	var next: String = MAIN_MENU_SCENE_PATH
+	if _race_config.has("test_car"): # back into the car builder
+		get_tree().root.set_meta(&"lr2_builder_car", _race_config.test_car)
+		next = "res://ui/car_builder.tscn"
+	var changed: int = get_tree().change_scene_to_file(next)
 	return {"ok": changed == OK, "error": "" if changed == OK else "scene change failed"}
 
 
@@ -1257,7 +1367,7 @@ func _overhead(player: Dictionary, vehicle: Node3D, camera: Camera3D, delta: flo
 		player.above_wait = 0.0
 	if not above:
 		return false
-	var ahead: Vector3 = -vehicle.global_basis.z * Vector3(0.5, 0.0, 0.66666) * height * (1.0 if player_count == 1 else 0.5)
+	var ahead: Vector3 = -vehicle.global_basis.z * Vector3(0.5, 0.0, 0.66666) * height * (1.0 if _view_count() == 1 else 0.5)
 	var eye: Vector3 = car + Vector3.UP * height + (-ahead if player.get("look_back", false) else ahead)
 	var top := Vector3.LEFT if world == 0 or hud_kind() in ["battle", "bonus"] else Vector3.RIGHT if world == 3 else Vector3.FORWARD
 	camera.global_transform = Transform3D(Basis(top.cross(Vector3.UP), top, Vector3.UP), eye if fresh else camera.global_position.lerp(eye, 1.0 - pow(0.9, delta * 30.0)))
@@ -1266,7 +1376,7 @@ func _overhead(player: Dictionary, vehicle: Node3D, camera: Camera3D, delta: flo
 
 func _update_cameras(delta: float) -> void:
 	var filmed: bool = replay.time >= 0.0 or is_demo() or _everyone_home() and not _result_shown
-	for index: int in _human_indices():
+	for index: int in _local_indices():
 		var player: Dictionary = players[index]
 		var vehicle = player.vehicle
 		var camera: Camera3D = player.camera
@@ -1296,7 +1406,7 @@ func _update_cameras(delta: float) -> void:
 		var distance: float = float(player.get("view_distance", wanted))
 		distance = move_toward(distance, wanted, (10.0 if distance < wanted else 3.0) * delta)
 		player.view_distance = distance
-		var height: float = distance * (0.5 if player_count == 1 else 0.35)
+		var height: float = distance * (0.5 if _view_count() == 1 else 0.35)
 		if player.race.snapshot().phase == "countdown":
 			distance *= 1.5
 			height = 0.0
@@ -1320,7 +1430,7 @@ func _everyone_home() -> bool:
 func _update_huds() -> void:
 	var order: Array[int] = standings()
 	var everyone_home: bool = _everyone_home()
-	for index: int in _human_indices():
+	for index: int in _local_indices():
 		var player: Dictionary = players[index]
 		var state: Dictionary = player.race.snapshot()
 		var lines: PackedStringArray = PackedStringArray()
@@ -1350,7 +1460,7 @@ func _update_huds() -> void:
 			Color.WHITE if everyone_home else player.color)
 	if _status_label != null:
 		_status_label.visible = players[0].race.snapshot().phase == "countdown" or not RaceHud.available()
-		_status_label.text = "F5 Neustart   F2 Ansicht wechseln   1-%d Auto freisetzen   Esc Menue" % _human_indices().size()
+		_status_label.text = "F5 Neustart   F2 Ansicht wechseln   1-%d Auto freisetzen   Esc Menue" % _human_indices().size() if lan == null else "1 Auto freisetzen   Esc Menue"
 
 
 # ------------------------------------------------------------------ what the
@@ -1418,3 +1528,5 @@ func _fail(message: String) -> void:
 	if _status_label != null:
 		_status_label.text = "%s konnte nicht starten:\n%s" % [_track_label(), message]
 	push_error(message)
+	if lan != null:
+		lan.failed(message)

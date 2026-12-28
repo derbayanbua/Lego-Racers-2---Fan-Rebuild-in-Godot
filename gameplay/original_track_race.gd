@@ -394,7 +394,7 @@ func _draw_gates() -> void:
 func _build_environment() -> void:
 	super()
 	var colours: Dictionary = _sky_colors()
-	preload("res://shared/world_look.gd").dress(get_node("Surroundings").environment, get_node("IslandSun"), colours.top, colours.horizon, player_count)
+	preload("res://shared/world_look.gd").dress(get_node("Surroundings").environment, get_node("IslandSun"), colours.top, colours.horizon, _view_count())
 
 
 func _add_sun() -> void:
@@ -462,7 +462,8 @@ func _add_vehicle_visual(vehicle: Node3D, color: Color) -> void:
 		_set_own_values(vehicle)
 	var car: Node3D = null
 	if str(vehicle.name).begins_with("PlayerVehicle"):
-		var chosen: Dictionary = preload("res://progression/custom_cars.gd").new().selected_car(int(str(vehicle.name).trim_prefix("PlayerVehicle")))
+		var chosen: Dictionary = _race_config.test_car.car if _race_config.has("test_car") else \
+				preload("res://progression/custom_cars.gd").new().selected_car(int(str(vehicle.name).trim_prefix("PlayerVehicle")))
 		if not chosen.is_empty():
 			car = preload("res://worlds/custom_car_model.gd").build(chosen)
 			# Weight of an own car acts in every race mode (rebuild extension).
@@ -1023,7 +1024,7 @@ func restart_race() -> Dictionary:
 	_film_shown = false
 	var started: Dictionary = super.restart_race()
 	for player: Dictionary in players:
-		if not player.human and not is_bonus():
+		if player.ai != null and not is_bonus():
 			player.ai.track = route
 	_show_bricks(false)
 	return started
@@ -1097,27 +1098,30 @@ func _lift_nose(vehicle: Node3D, delta: float) -> void:
 			part.transform = Transform3D(turn, axle - turn * axle) * part.get_meta(&"lr2_rest")
 
 
+# What the host does not tell: the sound of a pit, seen by the bricks that come back.
+func _shown_tick(delta: float) -> void:
+	for player: Dictionary in players:
+		if player.vehicle.health > float(player.get("shown_health", player.vehicle.HEALTH_MAX)):
+			sounds.hum(player.index)
+	_battle_league_tick(delta)
+
+
 func _battle_league_tick(delta: float) -> void:
 	if start_signal.lamp_count() > 0:
 		_tick_start_signal()
-	_check_kill_volumes()
-	_observe_ai_lines()
-	_tick_pit_lanes()
-	_tick_pits()
+	if _leads():
+		_check_kill_volumes()
+		_observe_ai_lines()
+		_tick_pit_lanes()
+		_tick_pits()
 	_spin_wheels(delta)
 	_show_bricks()
 	_bonus_tick(delta)
 	_explore_tick(delta)
 	_ensure_battle()
 	if battle != null:
-		var racing: bool = players[0].race.snapshot().phase == "racing"
-		if racing and battle.state == 1:
-			battle.state = 2
-			battle.time = 0.0
-		for i: int in range(players.size()):
-			if racing and battle.state == 3:
-				battle.set_bar(i, players[i].vehicle.health)
-		_battle_banner = battle.step(delta)
+		if _leads():
+			_drive_battle(delta)
 		if battle.state >= 4:
 			for i: int in range(players.size()):
 				if players[i].human and players[i].get("banner") != null:
@@ -1127,7 +1131,7 @@ func _battle_league_tick(delta: float) -> void:
 		league = get_tree().root.get_meta(LEAGUE_META)
 	if league != null and not _league_recorded and _everyone_home():
 		_league_recorded = true
-		league.record(place_of(0) == 1)
+		league.record(place_of(0) == 1, standings()[0])
 	# Time attack (mode 5) never ends by itself; every lap may be the new record (0x40BE19).
 	new_record_left -= delta
 	if bool(_race_config.get("time_attack", false)) and not players.is_empty():
@@ -1140,6 +1144,17 @@ func _battle_league_tick(delta: float) -> void:
 				progress.save()
 				_record = {}
 				new_record_left = 3.83 # 0x53075C
+
+
+func _drive_battle(delta: float) -> void:
+	var racing: bool = players[0].race.snapshot().phase == "racing"
+	if racing and battle.state == 1:
+		battle.state = 2
+		battle.time = 0.0
+	for i: int in range(players.size()):
+		if racing and battle.state == 3: # whoever left a network game is out
+			battle.set_bar(i, 0.0 if players[i].get("gone", false) else players[i].vehicle.health)
+	_battle_banner = battle.step(delta)
 
 
 func race_menu_text(key: String) -> String:
@@ -1185,6 +1200,8 @@ func _result_lines() -> Array:
 		return ["Platz 1", "Der nächste Herausforderer wartet"] if _recorded.get("advanced", false) and int(_recorded.stage) < Adventure.FINAL_STAGE else ["Platz 1"]
 	if league == null:
 		return []
+	if player_count > 2:
+		return range(player_count).map(func(i: int) -> String: return "%s: %d" % [players[i].name, league.wins_of(i)])
 	return ["%s: %d" % [PlayerSettings.of(0).name, league.wins_p1], "%s: %d" % [PlayerSettings.of(1).name, league.wins_p2()]]
 
 
@@ -1196,9 +1213,13 @@ func _next_race() -> void:
 	var next: Dictionary = league.current()
 	if next.is_empty():
 		return
-	get_tree().root.set_meta(RACE_CONFIG_META, league_race_config(next, int(_race_config.get("humans", 2))))
+	var config: Dictionary = league_race_config(next, int(_race_config.get("humans", 2)))
 	var scene: String = "res://gameplay/original_track_race.tscn" if int(next.world) == 0 else "res://gameplay/world_track_race.tscn"
 	ready_for_race = false
+	if lan != null:
+		lan.session.start(scene, config)
+		return
+	get_tree().root.set_meta(RACE_CONFIG_META, config)
 	LoadingScreen.change(get_tree(), scene)
 
 
@@ -1401,6 +1422,7 @@ func _build_mobiles(objects: Dictionary, records: Array) -> void:
 	mobiles = preload("res://worlds/world_mobiles.gd").new()
 	region.add_child(mobiles)
 	mobiles.floor_y = fall_limit_y
+	mobiles.follows = not _leads()
 	mobiles.build(records, objects, explore_layers, region, absf(source_gravity))
 	sounds = preload("res://gameplay/race_sounds.gd").new()
 	add_child(sounds)

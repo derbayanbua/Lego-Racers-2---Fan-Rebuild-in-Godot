@@ -108,15 +108,22 @@ func _ready() -> void:
 		_render()
 		return
 	var templates: Array = CustomModel.templates()
-	if not templates.is_empty():
+	var driven: Dictionary = get_tree().root.get_meta(TEST_META, {})
+	if not driven.is_empty():
+		get_tree().root.remove_meta(TEST_META)
+		car = driven.car
+		chassis_index = maxi(0, chassis_list().find(int(car.chassis_id)))
+		_rebuild_preview()
+	elif not templates.is_empty():
 		load_template(0)
 	else:
 		new_car()
 	_undo.clear()
 	_redo.clear()
-	_dirty = false
+	_dirty = driven.get("dirty", false)
 	_render()
-	_speak("NPC_PV_BEG", 25.0)
+	if driven.is_empty():
+		_speak("NPC_PV_BEG", 25.0)
 	grab_focus.call_deferred()
 
 
@@ -428,6 +435,37 @@ func load_saved(car_name: String) -> bool:
 	return true
 
 
+# Removes the saved file of this car. It stays on the stage and can be saved again.
+func delete_saved() -> Error:
+	var err: Error = store.delete_car(str(car.name)) if store.list_cars().has(str(car.name)) else ERR_FILE_NOT_FOUND
+	if err == OK:
+		for player: int in [1, 2]:
+			if store.selected_name(player) == str(car.name):
+				store.set_selected(player, "")
+		_dirty = true
+	status_text = "%s gelöscht, liegt aber noch hier" % car.name if err == OK else "Dieses Auto ist nicht gespeichert"
+	last_action = {"kind": "deleted", "error": err, "name": car.name}
+	_render()
+	return err
+
+
+# Drives the car as it stands, saved or not; the race comes back here
+# (splitscreen_race.gd _to_main_menu).
+const TEST_META: StringName = &"lr2_builder_car"
+const TEST_SCENE: String = "res://gameplay/original_track_race.tscn"
+
+
+func test_drive() -> void:
+	empty_hand()
+	var config: Dictionary = {"humans": 1, "ai": 0, "track": 1, "laps": 3, "test_car": {"car": car.duplicate(true), "dirty": _dirty}}
+	last_action = {"kind": "test_drive", "config": config}
+	if not return_enabled:
+		return
+	get_tree().root.set_meta(&"lr2_race_config", config)
+	await get_tree().process_frame
+	get_tree().change_scene_to_file(TEST_SCENE)
+
+
 # Saves the car and makes it player's race car; selecting it again clears it.
 func use_for_player(player: int) -> String:
 	if store.selected_name(player) == str(car.name):
@@ -573,6 +611,8 @@ func menu_entries() -> Array:
 		{"id": "new", "label": "Neues Auto"},
 		{"id": "save", "label": "%s (%s)" % [assets.text("SAVE_GAME"), car.get("name", "")]},
 		{"id": "load", "label": "Laden: < %s >" % saved_name},
+		{"id": "delete", "label": "Gespeichertes Auto löschen"},
+		{"id": "drive", "label": "Probefahrt"},
 		{"id": "p1", "label": "Für Spieler 1 %s" % ("abwählen" if p1 == str(car.get("name", "")) and not p1.is_empty() else "verwenden")},
 		{"id": "p2", "label": "Für Spieler 2 %s" % ("abwählen" if p2 == str(car.get("name", "")) and not p2.is_empty() else "verwenden")},
 		{"id": "menu", "label": "Zurück zum Hauptmenü"},
@@ -624,6 +664,10 @@ func menu_confirm() -> void:
 			var saved: Array = store.list_cars()
 			if not saved.is_empty() and load_saved(str(saved[posmod(saved_index, saved.size())])):
 				open_menu(false)
+		"delete":
+			delete_saved()
+		"drive":
+			test_drive()
 		"p1":
 			use_for_player(1)
 		"p2":
@@ -1158,7 +1202,7 @@ func _build_top() -> void:
 			car.name = text.strip_edges()
 			_dirty = true)
 	_name_box.max_length = 24
-	_name_box.custom_minimum_size = Vector2(300, 0)
+	_name_box.custom_minimum_size = Vector2(230, 0)
 	_name_box.focus_exited.connect(_render)
 	bar.add_child(_name_box)
 	bar.add_child(_button("Neu", new_car, "Leeres Fahrgestell"))
@@ -1173,6 +1217,7 @@ func _build_top() -> void:
 	open.get_popup().index_pressed.connect(func(index: int): load_saved(open.get_popup().get_item_text(index)))
 	bar.add_child(open)
 	bar.add_child(_button("Speichern", save, "Strg+S"))
+	bar.add_child(_button("Löschen", delete_saved, "Gespeichertes Auto löschen"))
 	bar.add_child(VSeparator.new())
 	_buttons.undo = _button("↶", undo, "Rückgängig (Strg+Z)")
 	_buttons.redo = _button("↷", redo, "Wiederholen (Strg+Y)")
@@ -1188,6 +1233,7 @@ func _build_top() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(gap)
+	bar.add_child(_button("Probefahrt", test_drive, "Allein auf der ersten Strecke, danach zurück in den Baukasten"))
 	for player: int in [1, 2]:
 		_buttons["p%d" % player] = _button("Spieler %d" % player, use_for_player.bind(player), "Speichern und mit diesem Auto fahren", true)
 		bar.add_child(_buttons["p%d" % player])

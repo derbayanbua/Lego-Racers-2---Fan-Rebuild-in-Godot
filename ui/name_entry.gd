@@ -10,11 +10,15 @@ const PlayerSettings = preload("res://shared/player_settings.gd")
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789-"
 
 var text: String = ""
+var letters: String = LETTERS # what up and down offer
+var longest: int = PlayerSettings.MAX_NAME
 var _label: Label
 
 
-static func open(parent: Control, heading: String, start: String) -> Control:
+static func open(parent: Control, heading: String, start: String, offered: String = LETTERS, length: int = PlayerSettings.MAX_NAME) -> Control:
 	var entry = new()
+	entry.letters = offered
+	entry.longest = length
 	entry.text = start
 	entry.name = "NameEntry"
 	entry.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,7 +59,7 @@ func cancel() -> void:
 
 
 func add(letter: String) -> void:
-	if text.length() < PlayerSettings.MAX_NAME:
+	if text.length() < longest:
 		text += letter
 	_show()
 
@@ -66,8 +70,8 @@ func remove() -> void:
 
 
 func change(step: int) -> void:
-	var at: int = LETTERS.find(text.right(1).to_upper()) if not text.is_empty() else -step
-	text = text.left(-1) + LETTERS[posmod(at + step, LETTERS.length())]
+	var at: int = letters.find(text.right(1).to_upper()) if not text.is_empty() else -step
+	text = text.left(-1) + letters[posmod(at + step, letters.length())]
 	_show()
 
 
@@ -91,6 +95,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_down", true):
 		change(-1)
 	elif event.is_action_pressed("ui_right"):
-		add("A")
+		add(letters[0])
 	elif event.is_action_pressed("ui_left"):
 		remove()

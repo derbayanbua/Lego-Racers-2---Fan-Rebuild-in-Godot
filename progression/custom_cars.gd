@@ -21,6 +21,7 @@ const CCD_RECORD_SIZE := 20
 const CCD_MAX_RECORDS := (CCD_SIZE - CCD_RECORD_OFFSET) / CCD_RECORD_SIZE # 36 incl. chassis
 
 var base_dir: String = DEFAULT_DIR
+static var lan: Array = [] # cars of everybody in the running network race, {} = a prebuilt one
 
 
 func _init(dir: String = DEFAULT_DIR) -> void:
@@ -126,6 +127,8 @@ func selected_name(player: int) -> String:
 
 
 func selected_car(player: int) -> Dictionary:
+	if not lan.is_empty():
+		return lan[player - 1] if player <= lan.size() else {}
 	var car_name := selected_name(player)
 	return {} if car_name.is_empty() else load_car(car_name)
 

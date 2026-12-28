@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (28.12.2026)
+
+**DE**
+- **Netzwerkspiel (LAN):** Bis zu vier Rechner im selben Netzwerk fahren gegeneinander. Einer eröffnet das Spiel, die
+  anderen finden es von selbst oder geben die Adresse ein. Einzelrennen mit wählbaren Computergegnern, Liga über mehrere
+  Rennen und Kampf, auf allen Strecken, mit eigenem Namen, eigener Figur und eigenem Auto. Wer aussteigt, für den fährt der
+  Computer weiter. Alle brauchen dieselbe Version. Das Menü steht im Modus „Modified“ unter „Netzwerk“.
+- **Autobaukasten:** Probefahrt direkt aus dem Baukasten und zurück; gespeicherte Autos lassen sich löschen.
+- **Ligamenü:** Jedes Rennen der Liste lässt sich markieren und ändern oder entfernen, nicht nur das letzte.
+- **Fehlerbericht:** `START.bat`, Punkt 8 schreibt die Datei `Fehlerbericht.txt` mit Protokollen, Grafikkarte und
+  Absturzmeldungen. Sie enthält keine Benutzernamen und wird nirgendwohin gesendet.
+- **Waffen:** Der Slizer verschwindet am Hang kaum noch im Boden.
+
+**EN**
+- **Network game (LAN):** up to four computers in the same network race each other. One opens the game, the others find it by
+  themselves or enter the address. Single races with a choice of computer opponents, a league of several races and battle, on
+  every track, with your own name, character and car. The computer drives on for anyone who leaves. Everybody needs the same
+  version. The menu is under "Netzwerk" in "Modified" mode.
+- **Car builder:** test drive straight from the builder and back; saved cars can be deleted.
+- **League menu:** every race of the list can be marked and changed or removed, not only the last one.
+- **Problem report:** `START.bat`, entry 8 writes the file `Fehlerbericht.txt` with logs, graphics card and crash messages. It
+  contains no user names and is not sent anywhere.
+- **Weapons:** the Slizer hardly sinks into the ground on slopes any more.
+
 ## 1.0.3 (28.12.2026)
 
 **DE**

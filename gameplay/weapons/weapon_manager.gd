@@ -88,6 +88,12 @@ var _streams: Dictionary = {}
 var _protos: Dictionary = {}
 var _ai_rng := RandomNumberGenerator.new()
 var fx: WeaponEffects = null
+# Network race: the host tells these of every weapon, the others show them.
+const STATE_KEYS := ["held", "ready", "stealth", "loot", "fired", "hits_taken", "target"]
+const EFFECT_KEYS := ["id", "type", "owner", "mode", "position", "velocity", "age", "life", "radius", "source_radius", "size",
+	"held", "ridden", "struck", "pulses", "lit", "let_go", "attached", "broken"]
+var echo: Array = [] # [sound, place] since the last report
+var _spawned: int = 0
 
 
 func setup(owner_race: Node, rng_seed: int = -1) -> Dictionary:
@@ -162,13 +168,10 @@ func tick(delta: float) -> void:
 	if race == null:
 		return
 	for pickup: Dictionary in pickups:
-		pickup.node.rotate_y(PICKUP_SPIN * delta)
-		pickup.age = float(pickup.get("age", 0.0)) + delta
-		pickup.node.position.y = float(pickup.position.y) + sin(3.0 * float(pickup.age)) * PICKUP_BOB
 		if pickup.respawn > 0.0:
 			pickup.respawn -= delta
 			pickup.node.visible = pickup.respawn <= 0.0
-	_sync_pickup_instances()
+	_turn_pickups(delta)
 	for index: int in range(race.players.size()):
 		var player: Dictionary = race.players[index]
 		if player.race.snapshot().phase != "racing":
@@ -202,6 +205,124 @@ func tick(delta: float) -> void:
 	fx.tick(delta)
 	_follow_loops()
 	_shake_views()
+
+
+func _turn_pickups(delta: float) -> void:
+	for pickup: Dictionary in pickups:
+		pickup.node.rotate_y(PICKUP_SPIN * delta)
+		pickup.age = float(pickup.get("age", 0.0)) + delta
+		pickup.node.position.y = float(pickup.position.y) + sin(3.0 * float(pickup.age)) * PICKUP_BOB
+	_sync_pickup_instances()
+
+
+# ---------------------------------------------------------------- network race
+
+func to_row() -> Dictionary:
+	var gone := PackedInt32Array()
+	for i: int in range(pickups.size()):
+		if pickups[i].respawn > 0.0:
+			gone.append(i)
+	var flying: Array = []
+	for effect: Dictionary in effects:
+		var row: Dictionary = {"at": effect.node.global_transform}
+		for key: String in EFFECT_KEYS:
+			if effect.has(key):
+				row[key] = effect[key]
+		flying.append(row)
+	return {"gone": gone, "effects": flying, "states": states.map(func(s: Dictionary) -> Array:
+		return STATE_KEYS.map(func(key: String) -> Variant: return s[key]) + [s.shield_flash])}
+
+
+# Shows what the host tells instead of tick(.
+func follow(row: Dictionary, delta: float) -> void:
+	if row.is_empty():
+		return
+	for i: int in range(pickups.size()):
+		pickups[i].respawn = 1.0 if row.gone.has(i) else 0.0
+		pickups[i].node.visible = pickups[i].respawn <= 0.0
+	_turn_pickups(delta)
+	for i: int in range(states.size()):
+		var state: Dictionary = states[i]
+		var hits: int = state.hits_taken
+		var hidden: bool = state.stealth > 0.0
+		for k: int in range(STATE_KEYS.size()):
+			state[STATE_KEYS[k]] = row.states[i][k]
+		if state.stealth > 0.0 and not hidden:
+			_start_stealth(i)
+		elif state.stealth <= 0.0 and hidden:
+			_stop(state.stealth_loop)
+			state.stealth_loop = null
+		if state.hits_taken > hits:
+			race.on_weapon_hit(i, 0)
+		var flash: float = row.states[i][STATE_KEYS.size()]
+		if flash > 0.0:
+			_flash_shield(i, flash)
+		state.shield_flash = flash
+	var told: Dictionary = {}
+	for r: Dictionary in row.effects:
+		told[r.id] = r
+	for effect: Dictionary in effects:
+		if not told.has(effect.id):
+			_end_effect(effect)
+	effects = effects.filter(func(e: Dictionary) -> bool: return told.has(e.id))
+	for effect: Dictionary in effects:
+		_follow_effect(effect, told[effect.id], delta)
+		told.erase(effect.id)
+	for r: Dictionary in told.values():
+		_meet_effect(r)
+	fx.tick(delta)
+	_follow_loops()
+	_shake_views()
+
+
+func _meet_effect(row: Dictionary) -> void:
+	var effect: Dictionary = row.duplicate()
+	var type_id: int = effect.type
+	_spawn(effect)
+	effect.node.global_transform = effect.at
+	if type_id == Types.SLIZER and effect.held:
+		effect.visual.visible = false
+	if effect.mode == "blast":
+		fx.blast(effect)
+	elif type_id == Types.NEMESIS or type_id == Types.THUNDERBALL or type_id == Types.CORKSCREW and effect.held:
+		var sound: String = {Types.NEMESIS: "loop", Types.THUNDERBALL: "charge", Types.CORKSCREW: "drill"}[type_id]
+		effect.loop = _play(Types.INFO[type_id].sounds[sound], effect.position, int(effect.owner), true)
+
+
+func _follow_effect(effect: Dictionary, row: Dictionary, delta: float) -> void:
+	var before: Dictionary = {"mode": effect.mode, "held": effect.get("held", false), "lit": effect.get("lit", false)}
+	effect.merge(row, true)
+	effect.node.global_transform = effect.at
+	if effect.mode == "blast" and before.mode != "blast":
+		_stop(effect.get("loop"))
+		fx.blast(effect)
+	if effect.get("lit", false) and not before.lit:
+		_show_shock(effect)
+	if effect.mode != "missile":
+		return
+	if before.held and not effect.held:
+		_stop(effect.get("loop"))
+		effect.visual.visible = true
+		_start_visuals(effect)
+	if not effect.get("held", false) and int(effect.type) != Types.BLOODHOUND:
+		effect.ground = _ground_below(effect.position)
+	_turn_missile(effect, delta)
+
+
+func _turn_missile(effect: Dictionary, delta: float) -> void:
+	if int(effect.type) == Types.SLIZER:
+		effect.visual.rotate_y(delta * TAU / 0.6) # [O] 00533BB0
+	elif int(effect.type) == Types.CORKSCREW and effect.held:
+		effect.visual.scale = Vector3.ONE * maxf(minf(effect.age / CORKSCREW_BUILD, 1.0), 0.01)
+	elif effect.visual.has_node("Drill"):
+		effect.visual.get_node("Drill").rotate_z(delta * TAU / 0.6) # [A] pace
+
+
+# Sounds the host has played; the names come over the net.
+func hear(sounds: Array) -> void:
+	for sound: Variant in sounds:
+		if sound is Array and sound.size() == 2 and sound[0] is String and sound[1] is Vector3 and not sound[0].contains("..") and sound[0].ends_with(".wav"):
+			_sound(sound[0], sound[1], false)
 
 
 func _shake_views() -> void:
@@ -285,6 +406,9 @@ func _types_in_use() -> Dictionary:
 # ------------------------------------------------------------------ input
 
 func _poll_human(index: int) -> void:
+	if race.get("lan") != null:
+		set_buttons(index, race._action_down(index, "fire"))
+		return
 	var fire: bool = index < PlayerSettings.DEFAULT_KEYS.size() and PlayerSettings.key_down(index, "fire")
 	var device: int = int(race.players[index].pad_device)
 	if device >= 0:
@@ -357,10 +481,15 @@ func _activate(index: int, type_id: int) -> bool:
 			effects[effects.size() - 1].loop = _play(info.sounds.charge, at, index, true)
 		Types.STEALTH:
 			state.stealth = STEALTH_SECONDS
-			state.stealth_loop = _play(info.sounds.loop, at, index, true)
-			fx.stealth(vehicle, func() -> float:
-				return stealth_transparency(STEALTH_SECONDS - float(state.stealth)) if state.stealth > 0.0 else -1.0)
+			_start_stealth(index)
 	return true
+
+
+func _start_stealth(index: int) -> void:
+	var state: Dictionary = states[index]
+	state.stealth_loop = _play(Types.INFO[Types.STEALTH].sounds.loop, _pos(index), index, true)
+	fx.stealth(race.players[index].vehicle, func() -> float:
+		return stealth_transparency(STEALTH_SECONDS - float(state.stealth)) if state.stealth > 0.0 else -1.0)
 
 
 # [O] FUN_004827C0: the target is chosen at the pickup and kept, the driver may
@@ -503,6 +632,8 @@ func _nearest_other(index: int) -> float:
 # ------------------------------------------------------------------ effects
 
 func _spawn(effect: Dictionary) -> void:
+	_spawned += 1
+	effect.id = effect.get("id", _spawned)
 	var node := Node3D.new()
 	node.name = "Weapon_%s" % Types.name_of(int(effect.type)).replace(" ", "")
 	add_child(node)
@@ -701,12 +832,10 @@ func _tick_shock(effect: Dictionary, delta: float) -> bool:
 	effect.node.global_position = effect.position
 	if effect.age < info.charge:
 		return true
-	if not effect.get("lit", false): # [O] 0048A4FE
+	if not effect.get("lit", false):
 		effect.lit = true
 		_play(info.sounds.fire, effect.position, int(effect.owner))
-		fx.ring(effect.position, 2.5, 15.0, 3.0, Color8(255, 255, 0), Color8(255, 64, 0), race.players[int(effect.owner)].vehicle)
-		fx.flash(effect.position, Color8(255, 255, 0), 2.0, 500.0)
-		fx.shake(4.0)
+		_show_shock(effect)
 	# [O] 0x48A3BE: the first pulse 0.25 s after the charge.
 	while int(effect.pulses) < mini(int((effect.age - info.charge) / info.pulse + 0.001), int(info.pulses)):
 		effect.pulses = int(effect.pulses) + 1
@@ -717,6 +846,13 @@ func _tick_shock(effect: Dictionary, delta: float) -> bool:
 	return true
 
 
+# [O] 0048A4FE
+func _show_shock(effect: Dictionary) -> void:
+	fx.ring(effect.position, 2.5, 15.0, 3.0, Color8(255, 255, 0), Color8(255, 64, 0), race.players[int(effect.owner)].vehicle)
+	fx.flash(effect.position, Color8(255, 255, 0), 2.0, 500.0)
+	fx.shake(4.0)
+
+
 # Corkscrew: builds up over the car; Slizer: until the key is let go.
 func _tick_held(effect: Dictionary, delta: float) -> bool:
 	var owner: int = int(effect.owner)
@@ -725,8 +861,7 @@ func _tick_held(effect: Dictionary, delta: float) -> bool:
 	effect.age = float(effect.age) + delta
 	effect.position = vehicle.global_position + vehicle.global_basis.y * (2.0 + 0.1 * SOURCE_STEP_RATE * float(effect.age) if drill else 1.5) # [O] 0x484C1A, 0x48B75A
 	effect.node.global_position = effect.position
-	if drill:
-		effect.visual.scale = Vector3.ONE * maxf(minf(effect.age / CORKSCREW_BUILD, 1.0), 0.01)
+	_turn_missile(effect, delta)
 	if effect.age < CORKSCREW_BUILD if drill else effect.age < SLIZER_HOLD and states[owner].fire_down:
 		return true
 	effect.held = false
@@ -863,11 +998,14 @@ func _tick_missile(effect: Dictionary, delta: float) -> bool:
 		velocity.y = 0.0
 		_play(Types.INFO[5].sounds.bounce, effect.position, int(effect.owner))
 		next = blocked.position + blocked.normal * 0.5
+	else: # a slope steeper than one step can follow: stay on top of it
+		var across := PhysicsRayQueryParameters3D.create(effect.position, next)
+		across.exclude = _car_bodies()
+		var slope: Dictionary = get_world_3d().direct_space_state.intersect_ray(across)
+		if not slope.is_empty():
+			next = slope.position + slope.normal * 0.3
 	effect.velocity = velocity
-	if not drill:
-		effect.visual.rotate_y(delta * TAU / 0.6) # [O] 00533BB0
-	elif effect.visual.has_node("Drill"):
-		effect.visual.get_node("Drill").rotate_z(delta * TAU / 0.6) # [A] pace
+	_turn_missile(effect, delta)
 	return _fly(effect, next, HIT_RADIUS) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
 
 
@@ -1271,6 +1409,15 @@ func _stream(relative: String) -> AudioStreamWAV:
 # Loops follow their effect (_follow_loops).
 func _play(relative: String, at: Vector3, _owner_index: int, loop: bool = false) -> AudioStreamPlayer3D:
 	events.append({"kind": "sound", "path": relative})
+	var lan = race.get("lan") if race != null else null
+	if lan != null and not loop:
+		if not lan.host:
+			return null # comes from the host, see hear(
+		echo.append([relative, at])
+	return _sound(relative, at, loop)
+
+
+func _sound(relative: String, at: Vector3, loop: bool) -> AudioStreamPlayer3D:
 	var stream: AudioStreamWAV = _stream(relative)
 	if stream != null and loop:
 		stream = stream.duplicate()

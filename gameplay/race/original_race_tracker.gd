@@ -41,6 +41,7 @@ var _lap_started_at: float = 0.0
 var _last_lap: int = 0
 var _generation: int = 0
 var next_gate: int = 0 # node the driver is heading for
+var _told_index: int = -1 # last gate, told by the host of a network race
 
 
 func configure(p_group: Dictionary, p_lap_limit: int, p_countdown: float) -> Dictionary:
@@ -162,6 +163,22 @@ func ranking_value() -> float:
 	return float(_last_lap) + clampf(_live_progress, 0.0, 1.0)
 
 
+# State for the other computers of a network race.
+func to_row() -> Array:
+	return [_phase, _remaining, _elapsed, _live_progress, _last_lap, next_gate, _lap_times, int(_progression.snapshot().get("current_index", 0))]
+
+
+func from_row(row: Array) -> void:
+	_phase = row[0]
+	_remaining = row[1]
+	_elapsed = row[2]
+	_live_progress = row[3]
+	_last_lap = row[4]
+	next_gate = row[5]
+	_lap_times = row[6]
+	_told_index = row[7]
+
+
 func snapshot() -> Dictionary:
 	var state: Dictionary = _progression.snapshot() if _progression != null else {}
 	return {
@@ -174,7 +191,7 @@ func snapshot() -> Dictionary:
 		"completed_laps": clampi(_last_lap - 1, 0, lap_limit) if _phase != "finished" else lap_limit,
 		"configured_laps": lap_limit,
 		"current_lap": _last_lap,
-		"next_checkpoint_index": int(state.get("current_index", 0)),
+		"next_checkpoint_index": _told_index if _told_index >= 0 else int(state.get("current_index", 0)),
 		"next_checkpoint_id": null,
 		"occupied_ids": [],
 		"lap_times_seconds": _lap_times.duplicate(),

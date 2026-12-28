@@ -240,6 +240,32 @@ func _run() -> void:
 	else:
 		print("SKIP race hook: user:// is not isolated (%s)" % user_dir)
 
+	# Saved file away, car still there; test drive and back.
+	builder.save()
+	builder.store.set_selected(2, builder.car.name)
+	check(builder.delete_saved() == OK and not builder.store.list_cars().has(builder.car.name) and builder.store.selected_name(2).is_empty(), "delete removes the file and the choice of the players")
+	check(builder._dirty and not builder.car.bricks.is_empty() and builder.delete_saved() != OK, "the car stays on the stage, a second delete finds nothing")
+	builder.return_enabled = false
+	await builder.test_drive()
+	var ride: Dictionary = builder.last_action.config
+	check(ride.humans == 1 and ride.ai == 0 and ride.test_car.car.bricks.size() == builder.car.bricks.size() and ride.test_car.dirty, "test drive takes the unsaved car along")
+	var test_race: Node3D = load("res://gameplay/original_track_race.gd").new()
+	test_race._race_config = ride
+	var tried := Node3D.new()
+	tried.name = "PlayerVehicle1"
+	test_race._add_vehicle_visual(tried, Color.RED)
+	check(tried.get_child_count() >= 1 and str(tried.get_child(0).name).begins_with("CustomCar_"), "the race drives it")
+	tried.free()
+	test_race.free()
+	root.set_meta(builder.TEST_META, ride.test_car)
+	var again: Control = BuilderScene.instantiate()
+	again.store_dir = store_dir
+	again.return_enabled = false
+	root.add_child(again)
+	await process_frame
+	check(again.car.bricks.size() == builder.car.bricks.size() and again._dirty and not root.has_meta(builder.TEST_META), "back in the builder with the same car")
+	again.queue_free()
+
 	# Main menu entry.
 	var menu: Control = MenuScene.instantiate()
 	menu.launch_enabled = false

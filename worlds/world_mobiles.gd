@@ -28,6 +28,9 @@ var _moving: Array = [] # {node, bodies, last}
 var placed: int = 0
 var nodes: Dictionary = {} # name -> placed object, also the loose ones
 var floor_y: float = -INF
+var steps: int = 0 # taken by what travels and turns
+var follows: bool = false # the host of a network race says where things are
+var _resting: int = 0
 
 
 # ground: node whose static bodies the objects rest on; gravity: downward, positive.
@@ -155,6 +158,8 @@ func _add_loose(model: Node3D, solid: Array, home: Transform3D, numbers: PackedB
 
 # A pushed object wakes what it touches.
 func _wake(other: Node) -> void:
+	if follows:
+		return
 	if other is RigidBody3D and other.get_parent() == self and other.global_position.y >= floor_y:
 		other.set_deferred("freeze", false)
 
@@ -168,7 +173,41 @@ func reset() -> void:
 		entry.body.global_transform = entry.home
 
 
+# Where things are, for the other computers of a network race: the steps taken and
+# [number, position, rotation] of what was pushed; resting things take turns.
+func to_row() -> Array:
+	var moved := PackedFloat32Array()
+	_resting = (_resting + 1) % maxi(loose.size(), 1)
+	for i: int in range(loose.size()):
+		var body: RigidBody3D = loose[i].body
+		if not body.freeze and not body.sleeping or i == _resting and body.global_transform != loose[i].home:
+			var p: Vector3 = body.global_position
+			var q: Quaternion = body.global_basis.get_rotation_quaternion()
+			moved.append_array([i, p.x, p.y, p.z, q.x, q.y, q.z, q.w])
+	return [steps, moved]
+
+
+func follow(row: Array) -> void:
+	for _i: int in range(clampi(int(row[0]) - steps, 0, 36000)):
+		_advance(get_physics_process_delta_time())
+	var moved: PackedFloat32Array = row[1]
+	for at: int in range(0, moved.size() - 7, 8):
+		if int(moved[at]) < loose.size():
+			loose[int(moved[at])].body.global_transform = Transform3D(Basis(Quaternion(moved[at + 4], moved[at + 5], moved[at + 6], moved[at + 7]).normalized()),
+				Vector3(moved[at + 1], moved[at + 2], moved[at + 3]))
+
+
 func _physics_process(delta: float) -> void:
+	if follows:
+		return
+	_advance(delta)
+	for entry: Dictionary in loose:
+		if entry.body.global_position.y < floor_y:
+			entry.body.freeze = true
+
+
+func _advance(delta: float) -> void:
+	steps += 1
 	for ride: Dictionary in _links:
 		ride.node.transform = ride.link.step(delta)
 	for spinner: Node in _turning:
@@ -178,6 +217,3 @@ func _physics_process(delta: float) -> void:
 		for body: Node in m.bodies:
 			body.set_meta(MOTION_META, now * m.last.affine_inverse())
 		m.last = now
-	for entry: Dictionary in loose:
-		if entry.body.global_position.y < floor_y:
-			entry.body.freeze = true

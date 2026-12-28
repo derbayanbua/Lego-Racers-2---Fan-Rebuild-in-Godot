@@ -3,10 +3,12 @@
 //   node tools/extract/extract.mjs                      menu
 //   node tools/extract/extract.mjs --export "C:/path"   without questions
 //   node tools/extract/extract.mjs --check
+//   node tools/extract/extract.mjs --report             writes Fehlerbericht.txt, sends nothing
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import {spawn} from 'node:child_process';
+import os from 'node:os';
+import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {extractArchive} from '../importers/decode_archive.mjs';
@@ -29,22 +31,22 @@ const TEXT = {
   de: {
     title: 'LEGO Racers 2 - Fan-Rebuild: Daten aus dem eigenen Originalspiel holen',
     source: 'Originalspiel', none: '(noch nicht gewählt)', state: 'Spieldaten', ready: 'vollständig', open: n => `${n} Schritte fehlen`,
-    menu: ['Alles exportieren', 'Ordner des Originalspiels wählen', 'Spiel starten', 'Spieldaten prüfen', 'Zwischendateien löschen (spart Platz)', 'English', 'Spiel abgesichert starten (bei Abstürzen: einfachere Grafik über OpenGL)', 'Beenden'],
+    menu: ['Alles exportieren', 'Ordner des Originalspiels wählen', 'Spiel starten', 'Spieldaten prüfen', 'Zwischendateien löschen (spart Platz)', 'English', 'Spiel abgesichert starten (bei Abstürzen: einfachere Grafik über OpenGL)', 'Fehlerbericht erstellen (nach einem Absturz)', 'Beenden'],
     ask: 'Auswahl: ', path: 'Ordner, in dem "LEGO Racers 2.exe" und GAMEDATA.GTC liegen: ',
     bad: m => `Das ist kein vollständiger Originalordner, es fehlt: ${m}`, space: g => `Zu wenig Platz: 6 GB werden gebraucht, frei sind ${g} GB.`,
     done: 'Fertig. Alle Daten sind da, das Spiel kann starten.', fail: s => `Abgebrochen bei "${s}". Einzelheiten: work/extract.log. Ein neuer Start macht dort weiter.`,
     missing: 'Es fehlen noch:', load: 'Lade', hash: 'Prüfsumme stimmt nicht, Datei verworfen', first: 'Bitte zuerst die Daten exportieren.',
-    prepare: 'Godot bereitet das Projekt vor (nur beim ersten Mal) ...', cleaned: 'Zwischendateien gelöscht.', busy: 'läuft',
+    prepare: 'Godot bereitet das Projekt vor (nur beim ersten Mal) ...', cleaned: 'Zwischendateien gelöscht.', report: f => `Geschrieben: ${f}\nEs wurde nichts verschickt. Bitte kurz ansehen und an die Fehlermeldung auf GitHub anhängen.`, busy: 'läuft',
   },
   en: {
     title: 'LEGO Racers 2 - fan rebuild: get the data from your own copy of the game',
     source: 'Original game', none: '(not chosen yet)', state: 'Game data', ready: 'complete', open: n => `${n} steps missing`,
-    menu: ['Export everything', 'Choose the folder of the original game', 'Start the game', 'Check the game data', 'Delete temporary files (saves space)', 'Deutsch', 'Start the game in safe mode (if it crashes: simpler graphics with OpenGL)', 'Quit'],
+    menu: ['Export everything', 'Choose the folder of the original game', 'Start the game', 'Check the game data', 'Delete temporary files (saves space)', 'Deutsch', 'Start the game in safe mode (if it crashes: simpler graphics with OpenGL)', 'Write a problem report (after a crash)', 'Quit'],
     ask: 'Choice: ', path: 'Folder that holds "LEGO Racers 2.exe" and GAMEDATA.GTC: ',
     bad: m => `This is not a complete original folder, missing: ${m}`, space: g => `Not enough space: 6 GB are needed, ${g} GB are free.`,
     done: 'Done. All data is there, the game can start.', fail: s => `Stopped at "${s}". Details: work/extract.log. Starting again continues there.`,
     missing: 'Still missing:', load: 'Downloading', hash: 'Checksum differs, file discarded', first: 'Please export the data first.',
-    prepare: 'Godot prepares the project (only the first time) ...', cleaned: 'Temporary files deleted.', busy: 'running',
+    prepare: 'Godot prepares the project (only the first time) ...', cleaned: 'Temporary files deleted.', report: f => `Written: ${f}\nNothing was sent. Please have a look and attach it to your issue on GitHub.`, busy: 'running',
   },
 };
 let t = TEXT[Intl.DateTimeFormat().resolvedOptions().locale.startsWith('de') ? 'de' : 'en'];
@@ -171,6 +173,34 @@ function clean() {
   console.log(t.cleaned);
 }
 
+// After a crash: the game's own logs, graphics card and what Windows noted about it, without names of person and computer.
+function report() {
+  const logs = path.join(process.env.APPDATA || '', 'Godot/app_userdata/LEGO Racers 2 - Private Rebuild/logs');
+  const ask = script => {
+    const run = spawnSync(path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ErrorActionPreference='SilentlyContinue'; ${script}`], {encoding: 'utf8', timeout: 60000});
+    return (run.stdout || String(run.error || '')).trim() || '-';
+  };
+  const parts = [['Version', (/^config\/version="(.*)"/m.exec(fs.existsSync(path.join(project, 'project.godot')) ? fs.readFileSync(path.join(project, 'project.godot'), 'utf8') : '') || /^## (\S+)/m.exec(fs.readFileSync(path.join(project, 'CHANGELOG.md'), 'utf8')) || [])[1]],
+    ['Windows', `${os.version()} ${os.release()}, ${Math.round(os.totalmem() / 2 ** 30)} GB RAM, ${os.cpus()[0]?.model}`],
+    ['Grafik / graphics', ask("Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + ', ' + $_.DriverVersion + ', ' + $_.DriverDate }")],
+    ['Windows-Ereignisse / events', ask("Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error','Application Hang','Windows Error Reporting'; StartTime=(Get-Date).AddDays(-14)} | Where-Object { $_.Message -match 'LEGO-Racers-2|Godot' } | Select-Object -First 8 | ForEach-Object { '' + $_.TimeCreated + ' ' + $_.Message }")],
+    ['Treiber-Neustarts / driver resets', ask("Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Display'; StartTime=(Get-Date).AddDays(-14)} | Select-Object -First 5 | ForEach-Object { '' + $_.TimeCreated + ' ' + $_.Message }")]];
+  const files = fs.existsSync(logs) ? fs.readdirSync(logs).filter(f => f.endsWith('.log')).map(f => ({f, at: fs.statSync(path.join(logs, f)).mtimeMs})).sort((a, b) => b.at - a.at).slice(0, 4) : [];
+  for (const {f} of files) {
+    const lines = fs.readFileSync(path.join(logs, f), 'utf8').split(/\r?\n/);
+    parts.push([f, (lines.length > 260 ? [...lines.slice(0, 60), '...', ...lines.slice(-200)] : lines).join('\n')]);
+  }
+  const file = path.join(project, 'Fehlerbericht.txt');
+  fs.writeFileSync(file, '\ufeff' + anonymous(parts.map(([name, text]) => `=== ${name} ===\n${text}`).join('\n\n')) + '\n');
+  console.log(t.report(file));
+}
+
+function anonymous(text, home = os.homedir(), user = os.userInfo().username, host = os.hostname()) {
+  const hide = (all, word, by) => word.length < 2 ? all : all.replace(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\\|\//g, '[\\\\/]'), 'gi'), by);
+  return hide(hide(hide(text, home, '~'), user, '<user>'), host, '<pc>').replace(/([\\/]Users[\\/])[^\\/\s]+/gi, '$1<user>');
+}
+
 const wait = (exe, args) => new Promise((resolve, reject) => spawn(exe, args, {cwd: project, stdio: 'ignore'}).on('error', reject).on('close', resolve));
 
 async function play(...options) {
@@ -219,6 +249,7 @@ async function menu() {
       if (choice === '4') check();
       if (choice === '5') clean();
       if (choice === '7') await play('--rendering-method', 'gl_compatibility');
+      if (choice === '8') report();
       if (choice === '6') t = t === TEXT.de ? TEXT.en : TEXT.de;
     } catch (e) {
       log(String(e.stack || e));
@@ -230,5 +261,6 @@ async function menu() {
 
 const [command, argument] = process.argv.slice(2);
 if (command === '--export') process.exitCode = await exportAll(argument ? path.resolve(argument) : guess()) ? 0 : 1;
+else if (command === '--report') report();
 else if (command === '--check') process.exitCode = check() ? 0 : 1;
 else await menu();

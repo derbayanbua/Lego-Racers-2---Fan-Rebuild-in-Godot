@@ -89,8 +89,8 @@ const SCREENS: Dictionary = {
 		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
 	# League menu 0x1a (own notes §2.2): START_GAME, ADDTRACK, REMOVETRACK,
-	# CHANGETRACK, RANDOMTRACK, EXIT. [A] Remove/Change act on the last entry
-	# (the original marks an entry; the marker is not rebuilt), laps = arcade laps.
+	# CHANGETRACK, RANDOMTRACK, EXIT. Remove/Change act on the marked race; [A]
+	# the marker is an entry of its own (entries(), laps = arcade laps.
 	"league": {"header": "LEAGUE", "icon": "league", "evidence": "SOURCE_MENU_0x1A", "entries": [
 		{"key": "START_GAME", "id": "league_start", "icon": "", "enabled": true},
 		{"key": "ADDTRACK", "id": "league_add", "icon": "", "enabled": true},
@@ -127,6 +127,10 @@ const SCREENS: Dictionary = {
 		{"key": "", "label": "6 Computergegner", "id": "ai:6", "icon": "", "enabled": true, "rebuild_extra": true},
 		{"key": "EXIT", "id": "back", "icon": "exit", "enabled": true},
 	]},
+	# Network menus 0x14 (Host, Join) and 0x15 (the modes); [A] the found games
+	# stand in the first, the second is the lobby. Entries see _lan_entries(.
+	"lan": {"header": "NETWORK", "icon": "two_player", "evidence": "SOURCE_MENU_0x14", "entries": []},
+	"lan_lobby": {"header": "NETWORK", "icon": "two_player", "evidence": "SOURCE_MENU_0x15", "entries": []},
 	"adventure": {"header": "ADVENTURE", "icon": "adventure", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "NEWADVGAME", "id": "story_new", "icon": "adventure", "enabled": true},
 		{"key": "LOADADVGAME", "id": "goto:load", "icon": "load_save", "enabled": true},
@@ -284,12 +288,21 @@ static func _bind_pad_buttons() -> void:
 func entries() -> Array:
 	var result: Array = (SCREENS[screen].entries as Array).duplicate(true)
 	if screen == "title":
+		if GraphicsSettings.improved():
+			result.insert(2, {"key": "NETWORK", "id": "lan", "icon": "two_player", "enabled": true})
 		result.append(REBUILD_MENU_ENTRY.duplicate())
 	elif screen == "options": # rebuild: everything as in the original, or with the improvements
 		result.push_front({"key": "", "label": "Spielversion: %s" % GraphicsSettings.describe(GraphicsSettings.current()).style, "id": "version", "icon": "", "enabled": true, "rebuild_extra": true})
+	elif screen.begins_with("lan"):
+		result = _lan_entries()
+	elif _lan_hosting() and (screen == "world" or screen.begins_with("track")): # races only
+		result = result.filter(func(e: Dictionary) -> bool: return e.id != "car_builder" and not str(e.id).begins_with("foyer:"))
 	elif screen == "world" and mode == "arcade" and humans >= 2 and GraphicsSettings.improved():
 		# Rebuild-only: own splitscreen track (gameplay/splitscreen_race.gd), 2-4 players.
 		result.insert(result.size() - 2, OWN_TRACK_ENTRY.duplicate())
+	elif screen == "league" and league != null and league.races.size() > 1:
+		var marked: Dictionary = league.races[_marked()]
+		result.insert(2, {"key": "", "label": "Rennen: < %d) %s %d >" % [_marked() + 1, LEAGUE_WORLD_NAMES[int(marked.world)], int(marked.track)], "id": "league_mark", "icon": "", "enabled": true, "rebuild_extra": true})
 	elif screen == "load":
 		result = load_entries()
 	return result
@@ -358,12 +371,16 @@ func move(direction: int) -> int:
 func back() -> String:
 	if _stack.is_empty():
 		return screen
+	if screen.begins_with("lan"):
+		return _leave_lan()
 	var previous: String = _stack.pop_back()
 	_remembered[screen] = selected
 	screen = previous
 	selected = int(_remembered.get(screen, 0))
 	_status.text = ""
 	_render()
+	if screen == "lan_lobby":
+		_show_lan()
 	Overlay.fade_in(_status.get_parent())
 	last_action = {"kind": "back", "to": screen}
 	return screen
@@ -376,6 +393,8 @@ func confirm() -> Dictionary:
 		last_action = {"kind": "not_implemented", "id": id, "key": entry.key}
 		_status.text = "%s: im Rebuild noch nicht umgesetzt." % _label(entry)
 		return last_action
+	if id == "lan" or id.begins_with("lan_"):
+		return lan_action(id)
 	if mode == "best_times" and screen == "world" and id.begins_with("goto:track"):
 		return show_best_times("sandy" if id == "goto:track" else id.substr(11))
 	if screen == "world" and id.begins_with("goto:track") and not world_open("sandy" if id == "goto:track" else id.substr(11)):
@@ -518,6 +537,152 @@ func _start_pending() -> Dictionary:
 	return start_world_race(parts[1], int(parts[2]))
 
 
+# --- network game (network/lan_session.gd) ----------------------------------
+const LanSession = preload("res://network/lan_session.gd")
+const ADDRESS_LETTERS := "0123456789.-abcdefghijklmnopqrstuvwxyz"
+static var _last_address: String = "192.168."
+
+
+func _lan_hosting() -> bool:
+	var session: Node = LanSession.current(get_tree()) if is_inside_tree() else null
+	return session != null and session.hosting
+
+
+func _lan_entries() -> Array:
+	var session: Node = LanSession.current(get_tree())
+	var out: Array = []
+	if screen == "lan":
+		out = [{"key": "HOST", "id": "lan_host"}, {"key": "", "label": "Adresse eingeben", "id": "lan_address", "rebuild_extra": true}]
+		for one: Dictionary in session.found if session != null else []:
+			out.append({"key": "", "label": "%s: %s  (%d/%d)%s" % [assets.text("JOIN"), one.name, one.players, LanSession.MAX_PLAYERS,
+				"  andere Version" if not one.fits else "  belegt" if one.busy else ""], "id": "lan_join:%s:%d" % [one.address, one.port], "rebuild_extra": true})
+	else:
+		if session != null and session.hosting:
+			out = [{"key": "ARCADE", "id": "lan_mode:arcade", "icon": "arcade"}, {"key": "LEAGUE", "id": "lan_mode:league", "icon": "league"},
+				{"key": "BATTLE", "id": "lan_mode:battle", "icon": "battle"}]
+		out.append({"key": "CHANGECAR", "id": "car_builder"})
+	out.append({"key": "EXIT", "id": "back", "icon": "exit"})
+	for entry: Dictionary in out:
+		entry.merge({"icon": "", "enabled": true})
+	return out
+
+
+# Into the lobby when there is one, else looking for games.
+func open_lan() -> void:
+	var session: Node = LanSession.open(get_tree())
+	if not session.changed.is_connected(_lan_changed):
+		session.changed.connect(_lan_changed)
+		session.lost.connect(_lan_lost)
+	while not _stack.is_empty() and not screen.begins_with("lan"):
+		back()
+	if screen != "lan_lobby":
+		show_screen("lan", screen != "lan")
+	if session.joined:
+		if screen != "lan_lobby":
+			show_screen("lan_lobby")
+		session.say_here(true)
+	else:
+		session.search()
+	_show_lan()
+
+
+func lan_action(id: String) -> Dictionary:
+	last_action = {"kind": id.get_slice(":", 0)}
+	if id == "lan":
+		open_lan()
+		return last_action
+	var session: Node = LanSession.open(get_tree())
+	if id == "lan_host":
+		if session.host() == OK:
+			show_screen("lan_lobby")
+			_show_lan()
+		else:
+			session.search()
+			_status.text = "Der Anschluss %d ist schon belegt." % LanSession.PORT
+	elif id == "lan_address":
+		name_entry = preload("res://ui/name_entry.gd").open(self, "Adresse des Gastgebers", _last_address, ADDRESS_LETTERS, 60)
+		name_entry.done.connect(func(text: String) -> void:
+			_last_address = text.strip_edges()
+			_join_lan(_last_address, LanSession.PORT))
+	elif id.begins_with("lan_join:"):
+		_join_lan(id.get_slice(":", 1), int(id.get_slice(":", 2)))
+	elif id.begins_with("lan_mode:"):
+		if session.members.size() < 2:
+			_status.text = session.why_not()
+			return last_action
+		mode = id.substr(9)
+		humans = session.members.size()
+		if mode == "league":
+			if league == null:
+				league = LeagueState.new()
+			show_screen("league")
+			_show_league()
+		else:
+			show_screen("world")
+	return last_action
+
+
+func _join_lan(address: String, port: int) -> void:
+	var session: Node = LanSession.open(get_tree())
+	if address.is_empty() or session.join(address, port) != OK:
+		session.search()
+		_status.text = "Diese Adresse geht nicht."
+		return
+	_render()
+	_status.text = "Verbinde mit %s ..." % address
+
+
+func _lan_changed() -> void:
+	if not screen.begins_with("lan") or _leaving:
+		return
+	var session: Node = LanSession.current(get_tree())
+	if session.joined and screen == "lan":
+		show_screen("lan_lobby")
+	selected = clampi(selected, 0, entries().size() - 1)
+	_render()
+	_show_lan()
+
+
+func _lan_lost(_reason: String) -> void:
+	if not _leaving and _stack.has("lan") or screen == "lan":
+		while screen != "lan" and not _stack.is_empty():
+			screen = _stack.pop_back()
+		open_lan()
+
+
+func _leave_lan() -> String:
+	var session: Node = LanSession.current(get_tree())
+	screen = _stack.pop_back()
+	selected = 0
+	if screen == "lan" and session != null: # out of the lobby: looking for games again
+		session.search()
+		_render()
+		_show_lan()
+	else:
+		if session != null:
+			session.leave()
+		humans = 1
+		_status.text = ""
+		_render()
+	last_action = {"kind": "back", "to": screen}
+	return screen
+
+
+func _show_lan() -> void:
+	var session: Node = LanSession.current(get_tree())
+	if screen == "lan":
+		_status.text = session.why if not session.why.is_empty() else "Suche Spiele im Netzwerk ..." if session.found.is_empty() else ""
+		return
+	session.why = ""
+	var names: Array = session.members.map(func(m: Dictionary) -> String: return m.name + ("" if m.here else " (noch nicht bereit)"))
+	_status.text = "%d/%d:  %s" % [names.size(), LanSession.MAX_PLAYERS, ",  ".join(names)]
+	if session.hosting:
+		var own: Array = Array(IP.get_local_addresses()).filter(func(a: String) -> bool: return a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."))
+		_status.text += "\nDeine Adresse:  " + "  oder  ".join(own)
+	else:
+		_status.text += "\nDer Gastgeber wählt das Rennen."
+
+
 # --- league / battle (own notes, splitscreen modes 2 and 3) -----------------
 const LeagueState = preload("res://progression/league_state.gd")
 const LEAGUE_META: StringName = &"lr2_league"
@@ -530,6 +695,11 @@ var _laps_of: Dictionary = {} # track entry -> last choice
 var _pending_race: String = ""
 var league = null
 var _league_change: int = -1
+var _league_mark: int = 0
+
+
+func _marked() -> int:
+	return clampi(_league_mark, 0, league.races.size() - 1)
 
 
 func league_action(id: String) -> Dictionary:
@@ -548,18 +718,23 @@ func league_action(id: String) -> Dictionary:
 				return last_action
 			show_screen("world")
 		"league_change":
-			_league_change = league.races.size() - 1
+			_league_change = _marked()
 			if _league_change >= 0:
 				show_screen("world")
 		"league_remove":
-			league.remove(league.races.size() - 1)
+			league.remove(_marked())
+		"league_mark":
+			_league_mark = (_marked() + 1) % league.races.size()
 		"league_random":
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
 			# [A] all five worlds count as unlocked in the rebuild splitscreen
 			league.add_random([0, 1, 2, 3, 4], rng)
+			_league_mark = league.races.size() - 1
 	last_action = {"kind": id, "races": league.races.size()}
 	if screen == "league":
+		selected = clampi(entries().map(func(e): return e.id).find(id), 0, entries().size() - 1)
+		_render()
 		_show_league()
 	return last_action
 
@@ -580,6 +755,7 @@ func league_pick(id: String) -> Dictionary:
 		league.change(_league_change, world, track, chosen_laps)
 	else:
 		league.add(world, track, chosen_laps)
+		_league_mark = league.races.size() - 1
 	while not _stack.is_empty() and screen != "league":
 		back()
 	_show_league()
@@ -590,7 +766,7 @@ func league_pick(id: String) -> Dictionary:
 func _show_league() -> void:
 	var names: Array = []
 	for r: Dictionary in league.races:
-		names.append("%d) %s %d" % [names.size() + 1, LEAGUE_WORLD_NAMES[int(r.world)], int(r.track)])
+		names.append(("[%d) %s %d]" if names.size() == _marked() else "%d) %s %d") % [names.size() + 1, LEAGUE_WORLD_NAMES[int(r.world)], int(r.track)])
 	_status.text = "Liga: %d/%d Rennen   %s" % [league.races.size(), LeagueState.MAX_RACES, "  ".join(names)]
 
 
@@ -611,7 +787,7 @@ func start_league_race() -> Dictionary:
 # Battle: one arena per world, two players in splitscreen, no opponents
 # (own notes §3.2), no track choice.
 func start_battle(world: String) -> Dictionary:
-	var config: Dictionary = {"humans": 2, "ai": 0, "laps": 1, "battle": true, "track": 2 if world == "sandy" else 1}
+	var config: Dictionary = {"humans": humans, "ai": 0, "laps": 1, "battle": true, "track": 2 if world == "sandy" else 1}
 	if world != "sandy":
 		config.world = world
 	var scene: String = ORIGINAL_RACE_SCENE_PATH if world == "sandy" else WORLD_RACE_SCENE_PATH
@@ -808,7 +984,10 @@ func open_car_builder() -> Dictionary:
 	launch_requested.emit(last_action.duplicate(true))
 	if not launch_enabled:
 		return last_action
-	get_tree().root.set_meta(MENU_RETURN_META, {"screen": "world", "humans": humans})
+	var session: Node = LanSession.current(get_tree())
+	if session != null:
+		session.say_here(false)
+	get_tree().root.set_meta(MENU_RETURN_META, {"screen": "world" if session == null else "lan", "humans": humans})
 	_change_scene_after_frame(CAR_BUILDER_SCENE_PATH)
 	return last_action
 
@@ -821,6 +1000,9 @@ func _restore_return_point() -> void:
 	var point: Dictionary = tree_root.get_meta(MENU_RETURN_META)
 	tree_root.remove_meta(MENU_RETURN_META)
 	humans = clampi(int(point.get("humans", 1)), 1, 2)
+	if str(point.get("screen", "")).begins_with("lan"):
+		open_lan()
+		return
 	show_screen("two_player" if humans == 2 else "one_player")
 	show_screen(str(point.get("screen", "world")))
 
@@ -846,7 +1028,7 @@ var _idle: float = 0.0
 
 func _process(delta: float) -> void:
 	_idle += delta
-	if _idle > DEMO_WAIT and launch_enabled and visible and not _leaving:
+	if _idle > DEMO_WAIT and LanSession.current(get_tree()) == null and launch_enabled and visible and not _leaving:
 		start_demo()
 
 
@@ -1103,6 +1285,14 @@ func _on_row_input(event: InputEvent, index: int) -> void:
 
 
 func _change_scene_after_frame(path: String) -> void:
+	if _lan_hosting() and LanSession.SCENES.has(path): # the same race for everybody
+		var session: Node = LanSession.current(get_tree())
+		if not session.why_not().is_empty():
+			_status.text = session.why_not()
+			return
+		_leaving = true
+		session.start(path, get_tree().root.get_meta(RACE_CONFIG_META))
+		return
 	_leaving = true
 	await get_tree().process_frame
 	var error: Error = LoadingScreen.change(get_tree(), path)

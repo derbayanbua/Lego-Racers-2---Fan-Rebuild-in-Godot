@@ -28,10 +28,16 @@ const MAX_NAME := 10
 const VIBRATION_STEPS := 10
 
 static var _players: Array = []
+static var lan: Array = [] # everybody in the running network race (network/lan_race.gd)
 
 
-# {name, figure, keys, pad, vibration} of a player (0..3), read from disk once.
+# {name, figure, keys, pad, vibration} of a player (0..3) in the running race.
 static func of(index: int) -> Dictionary:
+	return lan[index] if index < lan.size() else own(index)
+
+
+# The same of a player at this computer, read from disk once.
+static func own(index: int) -> Dictionary:
 	if _players.is_empty():
 		reload()
 	return _players[index]
@@ -61,7 +67,7 @@ static func defaults(index: int) -> Dictionary:
 
 
 static func save() -> Error:
-	of(0)
+	own(0)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PATH.get_base_dir()))
 	var cfg := ConfigFile.new()
 	for i: int in range(_players.size()):
