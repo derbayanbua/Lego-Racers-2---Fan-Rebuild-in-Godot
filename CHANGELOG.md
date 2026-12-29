@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.3 (29.12.2026)
+
+**DE**
+- **Berg und Mech haben ihre richtige Größe:** Bisher waren beide im Rennen nur so groß wie ein kleiner Würfel, man fuhr durch
+  den Mech hindurch. Jetzt gelten die Körper aus den Modelldaten.
+- **Läufer stoßen Gegenstände um:** Bosse und Fahrer ohne Auto werfen lose Objekte beiseite, statt daran hängen zu bleiben.
+- **Schritte:** Berg und Mech sind beim Laufen zu hören. Das Beben beim Mech gab es im Original nicht, es ist weg.
+- **Korkenzieher und Slizer** treffen, wenn sie das Auto berühren; bisher zählte der Abstand zur Mitte des Autos.
+- **Waffenanzeige:** Die Bilder blenden ineinander über und ticken, und der Ring nach dem Schuss pulsiert.
+
+**EN**
+- **Berg and Mech have their real size:** so far both were only as big as a small cube in the race, and you could drive through
+  the Mech. Now the bodies from the model data count.
+- **Runners knock objects over:** bosses and drivers without a car push loose objects aside instead of getting stuck on them.
+- **Footsteps:** Berg and Mech can be heard running. The original has no quake for the Mech, so it is gone.
+- **Corkscrew and Slizer** hit when they touch the car; before, the distance to the middle of the car counted.
+- **Weapon display:** the pictures fade into each other and tick, and the ring after a shot pulses.
+
 ## 1.2.2 (29.12.2026)
 
 **DE**

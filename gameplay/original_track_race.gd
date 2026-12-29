@@ -548,6 +548,10 @@ func _add_figure(vehicle: Node3D, node_name: String, look: String, worn: Array =
 		vehicle.tree_exiting.connect(PlayerFigure.FilmActor.release)
 
 
+const WorldLife = preload("res://worlds/world_life.gd")
+const BERG_STEPS := [[0, 1, "FOOTSTEP/GRASS07"], [15, 1, "FOOTSTEP/GRASS07"]] # as world_life.gd MARKS
+
+
 # Drivers lean into the bend, running bosses and drivers without a car run.
 # Display only.
 func _tick_figures(vehicle: Node3D, delta: float) -> void:
@@ -561,12 +565,12 @@ func _tick_figures(vehicle: Node3D, delta: float) -> void:
 		var run: String = "superrun_loop" if boss.player.has_animation("superrun_loop") else "run_loop" # 0x446069, 0x43E239
 		var before: float = boss.player.current_animation_position if boss.idle == run else 1.0e6
 		_play_figure(boss, run if vehicle.run_blend > 0.3 else "idle_loop", delta * (vehicle.run_rate if vehicle.run_blend > 0.3 else 1.0))
-		if life != null and boss.idle == run and str(_race_config.get("world", "")) == "mars": # 0x446790
+		if sounds != null and boss.idle == run: # 0x446790, 0x43E770; no quake, the original drops their strengths (0x4532B4)
 			var now: float = boss.player.current_animation_position
-			for mark: Array in life.MARKS.BLUE:
+			for mark: Array in WorldLife.MARKS.BLUE if run == "superrun_loop" else BERG_STEPS:
 				var at: float = mark[0] / 30.0
-				if at > before and at <= now or now < before and at <= now:
-					life._stomp(vehicle.global_position, mark)
+				if at > before and at <= now or now < before and (at > before or at <= now):
+					sounds.play(mark[2], vehicle.global_position, 0.5)
 	var runner = vehicle.get_node_or_null("Runner")
 	if vehicle.on_foot != (runner != null):
 		for part: Node in vehicle.get_children():
@@ -1442,7 +1446,7 @@ func _build_mobiles(objects: Dictionary, records: Array) -> void:
 	water = preload("res://worlds/world_water.gd").new()
 	region.add_child(water)
 	water.build(records, objects, explore_layers, region)
-	life = preload("res://worlds/world_life.gd").new()
+	life = WorldLife.new()
 	region.add_child(life)
 	life.build(records, objects, explore_layers, self)
 	sounds.add_world(records, explore_layers, [mobiles, life])

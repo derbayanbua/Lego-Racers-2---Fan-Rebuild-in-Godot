@@ -178,12 +178,16 @@ func run() -> void:
 			_check(figure != null and figure.problems.is_empty() and figure.is_visible_in_tree(), "%s: figure of %s" % [config.world, player.name])
 			if config.world == "arctic":
 				_check(player.name == "Der Eisberg" and player.vehicle.velocity.length() > 3.0 and figure.player.current_animation == "run_loop", "the Berg runs: %s %s" % [player.name, figure.player.current_animation])
+				_check(race.sounds.played.count("FOOTSTEP/GRASS07") >= 2, "his steps sound")
 			if config.world == "mars":
 				var fastest: float = 0.0
 				for _i: int in range(300):
 					await physics_frame
 					fastest = maxf(fastest, player.vehicle.velocity.length())
 				_check(fastest > 20.0 and fastest < 60.0 and figure.player.current_animation == "superrun_loop", "the Mech runs: %.1f %s" % [fastest, figure.player.current_animation])
+				var body: Node3D = player.vehicle
+				_check(absf(body.distance_to_body(body.to_global(Vector3(0, 7, 9.0))) - 2.011) < 0.02 and absf(body.distance_to_body(body.to_global(Vector3(0, 0, 9.0))) - 3.059) < 0.02, "the Mech is as big as he looks") # to the ball, to the lower edge of the box
+				_check(race.sounds.played.has("MARS/BLUEMECH/FOOT") and race.sounds.played.has("MARS/BLUEMECH/PRESSURE"), "his steps sound")
 		if config.track == 5:
 			var boss: Node3D = race.players[1].vehicle
 			var own: Array = [boss.grip_bonus, boss.source_parameters.car_scalar_218]

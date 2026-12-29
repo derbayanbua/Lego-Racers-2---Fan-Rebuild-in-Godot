@@ -34,6 +34,7 @@ func _initialize() -> void:
 	hud.size = Vector2(1920, 540)
 	hud._measure()
 	_check(hud._shape == Hud.SPLIT and hud._w == 1440.0, "half a picture")
+	_icon(hud)
 	hud.free()
 	var eye := Transform3D(Basis.IDENTITY, Vector3.ZERO)
 	var gate := {"position": Vector3(0, 0, -50), "normal": Vector3.FORWARD, "radius": 10.0}
@@ -42,6 +43,51 @@ func _initialize() -> void:
 	_check(not Arrow.in_front(eye, {"position": Vector3(0, 0, -150), "normal": Vector3.FORWARD, "radius": 10.0}), "gate far away")
 	print("RACE_HUD_CHECKS=%d FAILURES=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+
+class Sounds:
+	var ticks: int = 0
+	func announce(_file: String) -> void:
+		ticks += 1
+
+
+class Weapons:
+	var effects: Array = []
+	func charge_seconds(_type: int) -> float:
+		return 0.0
+
+
+class Race:
+	var sounds := Sounds.new()
+	var weapons := Weapons.new()
+
+
+# Weapon picture: turns with ticks, ends on the held one, ring after the shot.
+func _icon(hud) -> void:
+	var race := Race.new()
+	hud.race = race
+	var state := {"held": 3, "ready": 2.0, "fired": 0}
+	var strongest: float = 0.0
+	for _i: int in range(60):
+		hud._step_icon(1.0 / 30.0, state)
+		strongest = maxf(strongest, hud._fade + hud._old_fade)
+	_check(race.sounds.ticks > 10 and race.sounds.ticks < 20 and strongest < 0.701, "%d ticks in 2 s, strength %.2f" % [race.sounds.ticks, strongest])
+	state.ready = 0.0
+	for _i: int in range(30):
+		hud._step_icon(1.0 / 30.0, state)
+	var ticks: int = race.sounds.ticks
+	_check(hud.icon == "BLOODHOUND" and hud._fade == 1.0 and not hud._turning, "stands on the held weapon")
+	state.held = 0
+	state.fired = 1
+	var seen := {}
+	var swell: float = 0.0
+	for _i: int in range(100):
+		hud._step_icon(1.0 / 30.0, state)
+		seen[hud.icon] = true
+		swell = maxf(swell, hud._swell)
+	_check(seen.size() == 7 and seen.has("TIMER 01") and seen.has("TIMER 06"), "the ring: %s" % str(seen.keys()))
+	_check(swell > 1.08 and swell <= 1.1 and hud._swell == 1.0 and hud.icon == "NO WEAPON" and hud._fade == 1.0 and race.sounds.ticks == ticks, "swells to %.2f and ends empty" % swell)
+	hud.race = null
 
 
 func _check(ok: bool, what: String) -> void:

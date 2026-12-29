@@ -4,8 +4,7 @@
 # are cut as in 0x4342A0, the rules come from 0x42F3F0..0x432E80.
 # Rebuild: on pictures wider than 4:3 every part keeps its size and stands at
 # the same distance from the nearer edge. [A] colour order of the own map dot
-# (red), north up on the bonus map. The weapon icon changes without the
-# original's swelling and cross-fade.
+# (red), north up on the bonus map, the weapon icon swells round its middle.
 extends Control
 
 const Assets = preload("res://ui/original_menu_assets.gd")
@@ -49,7 +48,9 @@ const FONT_SCALE: float = 0.30 # SCALEFontNormal, of the strip's pixels on 640 x
 const TIMERS_SCALE: float = 0.85
 const MPH: float = 2.23741
 const FADE_IN: float = 1.0
-const HURRY: float = 0.3 # longest step of the waiting ring once the shot is away
+const HURRY: float = 0.3 # step of the waiting ring once the shot is away
+const OVER: int = 8 # the ring: 0..5 its pictures, 6 the empty one, 7 fades out
+const CHANGING: float = 0.7 # strength while pictures change
 
 var race = null
 var index: int = 0
@@ -65,11 +66,20 @@ var _speed_age: float = 1.0
 var _spin_age: float = 0.0
 var _spin_step: float = 0.1
 var _spins: int = 0
+var _turning: bool = false # until the held weapon stands still
 var _held: int = 0
 var _fired: int = 0
-var _ring: int = 7 # step of the waiting ring, 7 = over
-var _ring_age: float = 0.0
+var _shot: int = 0 # weapon of the last shot
+var _ring: int = OVER # next step of the waiting ring
+var _ring_left: float = 0.0
 var _ring_step: float = 0.0
+var _pulse: float = 0.0 # length of one swelling
+var _pulse_age: float = 0.0
+var _pulses: int = 0 # since the last step
+var _fade: float = 1.0 # strength of the shown and of the last picture
+var _old_icon: String = ""
+var _old_fade: float = 0.0
+var _swell: float = 1.0
 var _shape: Dictionary = FULL
 var _h: float = 480.0
 var _w: float = 640.0
@@ -136,43 +146,84 @@ func step(delta: float) -> void:
 
 
 # 0x432310: the pictures turn until the weapon is ready, first every 0.1 s,
-# after ten of them slower and slower; after the shot the ring runs six steps
-# over the time the weapon is charged.
+# after ten of them slower and slower, each with a tick; after the shot the ring
+# runs six steps over the time the weapon is charged and swells by a tenth.
 func _step_icon(delta: float, state: Dictionary) -> void:
 	var held: int = int(state.held)
 	if int(state.fired) != _fired:
 		_fired = int(state.fired)
 		if _fired > 0 and _held > 0:
+			_shot = _held
 			_ring = 0
-			_ring_age = 0.0
+			_ring_left = 0.0
 			_ring_step = maxf(race.weapons.charge_seconds(_held), 0.3) / 6.0
+			var count: float = roundf(_ring_step / 0.6)
+			_pulse = _ring_step / count if count > 0.0 else 0.0
+			_pulse_age = 0.0
 	if held != _held:
 		_held = held
+		_turning = held > 0
 		_spins = 0
 		_spin_step = 0.1
-		_spin_age = 1.0
-	if held > 0:
-		_ring = 7
-		if float(state.ready) <= 0.0:
-			icon = WEAPON_ICONS[held]
+		_spin_age = 100.0
+	if _ring < OVER:
+		_step_ring(delta)
+		return
+	_fade = 1.0
+	_old_fade = 0.0
+	if not _turning:
+		icon = WEAPON_ICONS[held]
+		return
+	if _spins > 10:
+		_spin_step = minf(_spin_step + 0.1 * delta, 0.3)
+	if _spin_age > _spin_step:
+		var ready: bool = float(state.ready) <= 0.0
+		if ready and icon == WEAPON_ICONS[held]:
+			_turning = false
 			return
-		if _spins > 10:
-			_spin_step = minf(_spin_step + 0.1 * delta, 0.3)
-		_spin_age += delta
-		if _spin_age > _spin_step:
-			_spin_age = 0.0
-			_spins += 1
-			var others: Array = WEAPON_ICONS.slice(1).filter(func(k: String) -> bool: return k != icon)
-			icon = others[randi() % others.size()]
+		_spin_age = 0.0
+		_spins += 1
+		var others: Array = WEAPON_ICONS.slice(1).filter(func(k: String) -> bool: return k != icon)
+		_change(WEAPON_ICONS[held] if ready else others[randi() % others.size()])
+		if race.get("sounds") != null:
+			race.sounds.announce("FRONT END/POWRSPIN")
+	_fade = CHANGING * _spin_age / _spin_step
+	_old_fade = CHANGING - _fade
+	_spin_age += delta
+
+
+func _step_ring(delta: float) -> void:
+	var round_over: bool = _pulse_age > _pulse
+	if _ring == 7 and round_over: # 0.2 s to full strength
+		_old_fade = 0.0
+		_swell = 1.0
+		_fade += (1.0 - CHANGING) * 5.0 * delta
+		if _fade >= 1.0:
+			_ring = OVER
 		return
-	if _ring > 5:
-		icon = "NO WEAPON"
-		return
-	icon = "TIMER %02d" % (_ring + 1)
-	_ring_age += delta
-	if _ring_age > _ring_step:
-		_ring_age = 0.0
+	if round_over:
+		_pulse_age = 0.0
+		_pulses += 1
+		if not race.weapons.effects.any(func(e: Dictionary) -> bool: return e.owner == index and e.type == _shot and e.get("held", true)):
+			_ring_left = 0.0
+			_ring_step = HURRY
+			_pulse = 2.0 * HURRY
+	if _ring_left <= 0.0 and _ring < 7:
+		_change("TIMER %02d" % (_ring + 1) if _ring < 6 else "NO WEAPON")
+		_ring_left = _ring_step
 		_ring += 1
+		_pulses = 0
+	var part: float = clampf(_pulse_age / _pulse, 0.0, 1.0) if _pulse > 0.0 else 1.0
+	_swell = 1.0 + 0.1 * (1.0 - absf(2.0 * part - 1.0))
+	_fade = CHANGING * (part if _pulses == 0 else 1.0)
+	_old_fade = CHANGING - _fade
+	_ring_left -= delta
+	_pulse_age += delta
+
+
+func _change(picture: String) -> void:
+	_old_icon = icon
+	icon = picture
 
 
 # ------------------------------------------------------------------ places
@@ -267,7 +318,11 @@ func _draw() -> void:
 		"bonus":
 			_draw_bonus()
 	if race.weapons != null and kind != "time" and kind != "bonus":
-		_picture("WEAPON ICON TARGAS/" + icon, _box("weapon"))
+		var box: Rect2 = _box("weapon")
+		box = Rect2(box.get_center() - box.size * _swell * 0.5, box.size * _swell)
+		if _old_fade > 0.0:
+			_picture("WEAPON ICON TARGAS/" + _old_icon, box, Color(1, 1, 1, _old_fade))
+		_picture("WEAPON ICON TARGAS/" + icon, box, Color(1, 1, 1, _fade))
 		_draw_marks(player)
 
 

@@ -399,23 +399,27 @@ func weapon_hit(type: int, strength: float, factor: float = 1.0) -> float:
 
 # The driver without his car: thrown up from where it stood (0x450500: 1 higher,
 # force 20000 for one step on his mass of 100), 1/3 s to get to his feet, then
-# he runs until a pit gives him a new one (0x450720). [A] the body and its height.
-const THROW_SPEED: float = 20000.0 / 100.0 / DriveProfile.SOURCE_RATE
+# he runs until a pit gives him a new one (0x450720).
+const THROW_SPEED: float = 20000.0 / WALKER_MASS / DriveProfile.SOURCE_RATE
 const LANDING_SECONDS: float = 1.0 / 3.0
 const WALKER_GRIP: float = 0.4 # share of the missing speed per original step, on the ground only (0x4527CF)
 const WALKER_SLOPE: float = 70.0 # 0x44EDF4
 const RUN_ROOT_SPEED: float = 3.6 # root motion of RUN_LOOP
-const WALKER_SIZE := Vector3(0.8, 1.7, 0.8)
+const WALKER_MASS: float = 100.0 # 0x44E5C9
+const WALKER_RADIUS: float = 1.0 # ball in the COLD block of MINIFIG BODY.MD2
 var on_foot: bool = false
 var run_blend: float = 0.0
 var run_rate: float = 1.25
 var run_turn: float = 0.0
 var landing: float = 0.0 # INF in the air, then the time to get up
 # The bosses that run (0x43E370, 0x4461E0): root = speed of their run animation
-# times their size, rate from low to high. [A] the body.
-const RUNNERS := {"theberg": {"root": 11.644 * 3.5, "low": 0.3, "high": 1.1}, "bluemech": {"root": 42.857, "low": 0.6, "high": 1.3}}
-const RUNNER_SIZE := Vector3(2.0, 2.0, 2.0)
+# times their size, rate from low to high. Bodies from the COLD blocks of their
+# models: a ball, the Mech has a box over it (its centre from the ball's, half size).
+const RUNNERS := {"theberg": {"root": 11.644 * 3.5, "low": 0.3, "high": 1.1, "radius": 2.0, "mass": 1000.0}, "bluemech": {"root": 42.857, "low": 0.6, "high": 1.3, "radius": 7.0, "mass": 2000.0,
+	"box": [Vector3(-0.025, 3.397, 0.056), Vector3(6.618, 7.94, 6.643)]}}
 var runner: Dictionary = {}
+var _upper_body: CollisionShape3D = null
+var _car_shape: BoxShape3D = null
 
 
 func become_runner(kind: String) -> void:
@@ -423,26 +427,44 @@ func become_runner(kind: String) -> void:
 	run_rate = runner.low
 	health_max = INF # [A] no bricks to lose
 	health = INF
-	_stand(RUNNER_SIZE)
+	_stand(runner.radius)
+	if runner.has("box"):
+		var box := BoxShape3D.new()
+		box.size = runner.box[1] * 2.0
+		_upper_body = CollisionShape3D.new()
+		_upper_body.shape = box
+		_upper_body.position = _motion_collision.position + runner.box[0]
+		add_child(_upper_body)
 
 
-func _stand(size: Vector3) -> void:
+func _stand(radius: float) -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	floor_max_angle = deg_to_rad(WALKER_SLOPE)
-	_set_shape(size, -DriveProfile.RIDE_HEIGHT)
-
-
-func _set_shape(size: Vector3, bottom: float) -> void:
-	(_motion_collision.shape as BoxShape3D).size = size
-	_motion_collision.position.y = size.y * 0.5 + bottom
+	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING # a tumbling object would throw him
+	if _car_shape == null:
+		_car_shape = _motion_collision.shape
+	var ball := SphereShape3D.new()
+	ball.radius = radius
+	_motion_collision.shape = ball
+	_motion_collision.position.y = radius - DriveProfile.RIDE_HEIGHT
 
 
 # Things to collect are taken by contact in the original: the box of the car (or
 # of the walker) against the box of the thing, half its size.
 func touches(at: Vector3, half: Vector3) -> bool:
-	var way: Vector3 = _motion_collision.to_local(at).abs()
-	var reach: Vector3 = (_motion_collision.shape as BoxShape3D).size * 0.5 + half
-	return way.x <= reach.x and way.y <= reach.y and way.z <= reach.z
+	return _way_to(_motion_collision, at, half) <= 0.0
+
+
+# From a point to the nearest body, 0 inside.
+func distance_to_body(at: Vector3) -> float:
+	var way: float = _way_to(_motion_collision, at, Vector3.ZERO)
+	return way if _upper_body == null else minf(way, _way_to(_upper_body, at, Vector3.ZERO))
+
+
+static func _way_to(body: CollisionShape3D, at: Vector3, half: Vector3) -> float:
+	var ball := body.shape as SphereShape3D
+	var size: Vector3 = half if ball != null else half + (body.shape as BoxShape3D).size * 0.5
+	return maxf((body.to_local(at).abs() - size).max(Vector3.ZERO).length() - (ball.radius if ball != null else 0.0), 0.0)
 
 
 func _leave_car() -> void:
@@ -454,7 +476,7 @@ func _leave_car() -> void:
 	var ahead: Vector3 = -global_basis.z * Vector3(1, 0, 1)
 	global_basis = Basis.looking_at(ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD)
 	_clear_wheels()
-	_stand(WALKER_SIZE)
+	_stand(WALKER_RADIUS)
 	move_and_collide(Vector3.UP)
 
 
@@ -463,7 +485,8 @@ func _enter_car() -> void:
 	landing = 0.0
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	floor_max_angle = PI / 4.0
-	_set_shape(rebuild_tuning.body_size, CHASSIS_BOTTOM)
+	_motion_collision.shape = _car_shape
+	_motion_collision.position.y = _car_shape.size.y * 0.5 + CHASSIS_BOTTOM
 	_clear_wheels()
 
 
@@ -486,6 +509,7 @@ func _walk(stage: Dictionary, delta: float) -> Dictionary:
 	var before: Vector3 = global_position
 	var requested: Vector3 = velocity
 	move_and_slide()
+	_push_loose(requested)
 	if not runner.is_empty():
 		_collision_response(requested, delta)
 	if is_on_floor():
@@ -494,6 +518,43 @@ func _walk(stage: Dictionary, delta: float) -> Dictionary:
 		wheel_contacts = 4 if is_on_floor() else 0
 	control_state = stage.state.duplicate()
 	return {"valid": true, "state": control_state.duplicate(), "position": global_position, "displacement": global_position - before, "velocity": velocity, "on_floor": is_on_floor(), "error": ""}
+
+
+# A runner knocks loose objects over and keeps the speed that leaves him; what
+# stands fast still stops him.
+func _push_loose(requested: Vector3) -> void:
+	var left: Vector3 = requested
+	var met: Array[RigidBody3D] = []
+	var walls: Array[Vector3] = []
+	for i: int in range(get_slide_collision_count()):
+		var c: KinematicCollision3D = get_slide_collision(i)
+		var n: Vector3 = c.get_normal()
+		var pushed := c.get_collider() as RigidBody3D
+		if n.y > 0.7:
+			continue
+		if pushed == null:
+			walls.append(n)
+		elif not met.has(pushed):
+			met.append(pushed)
+			var closing: float = (left - velocity_of(pushed, c.get_position())).dot(n)
+			if closing < 0.0:
+				var mass: float = runner.get("mass", WALKER_MASS)
+				left += n * _knock(pushed, c.get_position(), n, closing, 1.0 / mass) / mass
+	if met.is_empty():
+		return
+	for n: Vector3 in walls:
+		left -= n * minf(left.dot(n), 0.0)
+	velocity = Vector3(left.x, velocity.y, left.z)
+
+
+# Impulse between a body of this inverse mass and a loose object, no bounce.
+static func _knock(pushed: RigidBody3D, at: Vector3, n: Vector3, closing: float, inverse_mass: float) -> float:
+	var turn: Vector3 = pushed.global_basis.transposed() * (at - pushed.global_position).cross(n)
+	inverse_mass += 1.0 / pushed.mass + (turn.dot(turn / pushed.inertia) if pushed.inertia.x > 0.0 else 0.0)
+	var impulse: float = -closing / inverse_mass
+	pushed.freeze = false # asleep until hit
+	pushed.apply_impulse(-n * impulse, at - pushed.global_position)
+	return impulse
 
 
 func _driver_pace(frames: float) -> float:
@@ -865,14 +926,7 @@ func _stop_at_contacts() -> void:
 			continue
 		var local: Vector3 = global_basis.transposed() * lever
 		var inverse_mass: float = 1.0 / DriveProfile.MASS + local.dot(local / DriveProfile.INERTIA)
-		var pushed := other as RigidBody3D
-		if pushed != null:
-			var turn: Vector3 = pushed.global_basis.transposed() * (at - pushed.global_position).cross(n)
-			inverse_mass += 1.0 / pushed.mass + (turn.dot(turn / pushed.inertia) if pushed.inertia.x > 0.0 else 0.0)
-		var impulse: float = -closing_speed / inverse_mass
-		if pushed != null:
-			pushed.freeze = false # asleep until hit
-			pushed.apply_impulse(-n * impulse, at - pushed.global_position)
+		var impulse: float = _knock(other, at, n, closing_speed, inverse_mass) if other is RigidBody3D else -closing_speed / inverse_mass
 		velocity += n * impulse / DriveProfile.MASS
 		angular_momentum += lever * impulse
 

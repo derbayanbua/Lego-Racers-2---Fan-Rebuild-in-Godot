@@ -9,7 +9,7 @@
 # Use, flight and hits follow own notes: a new weapon needs 5 s
 # (or a press of the fire key) until it is ready, holding and letting go of the
 # key steers Nemesis, Slizer, Corkscrew and Thunderball.
-# Rebuild assumptions [A]: pickup radius/respawn, contact radii,
+# Rebuild assumptions [A]: pickup radius/respawn,
 # the Bloodhound keeps 0.9 above the ground, when the computer lets go of the key,
 # runners neither collect nor fire, sound attenuation.
 extends Node3D
@@ -71,7 +71,7 @@ const WHIRL_PULL: float = 0.8           # [O] per step
 const WHIRL_GRIP: float = 0.05          # [O] per step
 const ICE_RADIUS: float = 5.0           # [O] DAT_0053374C
 const ICE_DEPTH: float = 7.0            # [O] FUN_00486510
-const HIT_RADIUS: float = 2.2           # [A]
+const HIT_RADIUS := {4: 1.0, 5: 1.5}    # [O] balls in the COLD blocks of the drill and the disc (two beside each other)
 
 const PlayerSettings = preload("res://shared/player_settings.gd")
 
@@ -954,12 +954,12 @@ func _ground_below(at: Vector3) -> Dictionary:
 
 
 # New place of a flying weapon; false when it met a car.
-func _fly(effect: Dictionary, next: Vector3, reach: float) -> bool:
+func _fly(effect: Dictionary, next: Vector3, reach: float, body: bool = false) -> bool:
 	effect.position = next
 	effect.node.global_position = next
 	if effect.velocity.length() > 0.1 and absf(effect.velocity.normalized().y) < 0.99:
 		effect.node.look_at(next + effect.velocity, Vector3.UP)
-	for victim: int in _victims(int(effect.owner), next, reach):
+	for victim: int in _victims(int(effect.owner), next, reach, body):
 		_hit(victim, int(effect.type), int(effect.owner), Types.STRENGTH[int(effect.type)])
 		_play(Types.INFO[int(effect.type)].sounds.hit, next, victim)
 		return false
@@ -1011,7 +1011,7 @@ func _tick_missile(effect: Dictionary, delta: float) -> bool:
 			next = slope.position + slope.normal * 0.3
 	effect.velocity = velocity
 	_turn_missile(effect, delta)
-	return _fly(effect, next, HIT_RADIUS) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
+	return _fly(effect, next, HIT_RADIUS[int(effect.type)], true) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
 
 
 func _tick_blast(effect: Dictionary, delta: float) -> bool:
@@ -1030,12 +1030,13 @@ func _tick_blast(effect: Dictionary, delta: float) -> bool:
 	return float(effect.radius) < THUNDER_MAX_RADIUS
 
 
-func _victims(owner: int, at: Vector3, radius: float) -> Array[int]:
+# Within a radius of the cars' centres, or of their bodies.
+func _victims(owner: int, at: Vector3, radius: float, body: bool = false) -> Array[int]:
 	var result: Array[int] = []
 	for index: int in range(race.players.size()):
 		if index == owner or race.players[index].vehicle.on_foot:
 			continue
-		if _pos(index).distance_to(at) <= radius:
+		if (race.players[index].vehicle.distance_to_body(at) if body else _pos(index).distance_to(at)) <= radius:
 			result.append(index)
 	return result
 
