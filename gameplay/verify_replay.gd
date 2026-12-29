@@ -66,8 +66,18 @@ func _race(world: String) -> void:
 	_check(race.cameras.cameras.size() > 5, "%s: %d cameras" % [world, race.cameras.cameras.size()])
 	var from: Vector3 = race.players[0].vehicle.global_position
 	var places := {}
+	var shot: Array = [0.0, 0]
+	var pushed: RigidBody3D = race.mobiles.loose[0].body if not race.mobiles.loose.is_empty() else null
 	for i: int in range(1200):
 		await physics_frame
+		if i == 700:
+			race.weapons.give(1, 6) # Thunderball
+			race.weapons.press_fire(1)
+			if pushed != null:
+				pushed.freeze = false
+				pushed.linear_velocity = Vector3.UP * 5.0
+		if shot[1] == 0 and not race.weapons.effects.is_empty():
+			shot = [race.replay.length(), race.weapons.effects[0].id]
 		if i % 30 == 0:
 			places[race.players[0].camera.global_position.round()] = true
 	var car = race.players[0].vehicle
@@ -80,10 +90,19 @@ func _race(world: String) -> void:
 	for _i: int in range(6):
 		await physics_frame
 	_check(car.global_position.distance_to(from) < 10.0 and not car.simulation_enabled, "%s: starts over" % world)
+	_check(shot[1] != 0 and race.weapons.effects.is_empty(), "%s: a shot in the race, none at the start of the replay" % world)
+	if pushed != null:
+		_check(pushed.global_transform == race.mobiles.loose[0].home, "%s: pushed object back in its place" % world)
+	race.replay.time = float(shot[0]) + 0.02
+	for _i: int in range(4):
+		await physics_frame
+	_check(race.weapons.effects.any(func(e): return e.id == shot[1]), "%s: the shot again" % world)
 	race.replay.time = race.replay.length() - 0.05
 	for _i: int in range(6):
 		await physics_frame
 	_check(race.replay.time < 0.0 and race.race_menu.visible, "%s: result menu after it" % world)
+	if pushed != null:
+		_check(pushed.global_transform != race.mobiles.loose[0].home and not race.mobiles.follows, "%s: pushed object where it was left" % world)
 	_check(race.race_menu.entries.any(func(e): return e.action == "replay"), "%s: replay offered" % world)
 	race.restart_race()
 	_check(car.simulation_enabled and race.players[0].ai == null and race.replay.length() == 0.0, "%s: new race, player drives" % world)

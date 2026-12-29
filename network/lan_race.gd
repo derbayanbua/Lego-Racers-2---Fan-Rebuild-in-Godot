@@ -163,7 +163,7 @@ static func car_row(v: Node) -> PackedFloat32Array:
 	var q: Quaternion = v.global_basis.get_rotation_quaternion()
 	var s: Vector3 = v.velocity
 	return PackedFloat32Array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, s.x, s.y, s.z, v.wheel_angle, v.health, v.turbo_strength, v.turbo_tank,
-		1.0 if v.on_foot else 0.0, v.wheel_lengths[0], v.wheel_lengths[1], v.wheel_lengths[2], v.wheel_lengths[3],
+		(2.0 if is_inf(v.landing) else 1.0) if v.on_foot else 0.0, v.wheel_lengths[0], v.wheel_lengths[1], v.wheel_lengths[2], v.wheel_lengths[3],
 		v.wheel_slip[0], v.wheel_slip[1], v.wheel_slip[2], v.wheel_slip[3], v.wheel_speeds[0], v.wheel_speeds[1], v.wheel_speeds[2], v.wheel_speeds[3],
 		v.shake_left, v.shake_strength, v.shake_normal.x, v.shake_normal.y, v.shake_normal.z, v.shield_left, v.nose_left, v.run_blend, v.run_rate,
 		v.run_turn, v.wall_blend, float(v.wheel_contacts)])
@@ -238,6 +238,7 @@ static func put_car(v: Node, a: PackedFloat32Array, b: PackedFloat32Array, at: i
 	v.turbo_strength = a[at + 12]
 	v.turbo_tank = a[at + 13]
 	v.on_foot = a[at + 14] > 0.5
+	v.landing = INF if a[at + 14] > 1.5 else 0.0
 	for w: int in range(4):
 		v.wheel_lengths[w] = a[at + 15 + w]
 		v.wheel_slip[w] = a[at + 19 + w]

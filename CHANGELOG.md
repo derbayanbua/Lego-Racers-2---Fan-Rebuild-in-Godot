@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.2 (29.12.2026)
+
+**DE**
+- **Berg und Mech laufen wie im Original:** Die Endgegner in Arktis und auf dem Mars fuhren bisher wie Autos. Jetzt kommt ihr
+  Tempo aus der Laufbewegung, sie drehen gleichmäßig, und der Mech rennt mit seiner eigenen Bewegung.
+- **Auto zerstört:** Der Fahrer wird aus dem Auto in die Luft geworfen, landet, steht auf und läuft dann erst los.
+- **Startampel:** Leuchtscheiben vor den Lampen, und das Licht auf der Umgebung hat Stärke und Reichweite des Originals.
+- **Wiederholung:** zeigt jetzt auch Waffen, Explosionen, ihre Geräusche, umgestoßene Gegenstände und fahrende Objekte.
+
+**EN**
+- **Berg and Mech run as in the original:** the bosses of Arctic and Mars used to move like cars. Now their speed comes from
+  their running movement, they turn at a steady rate, and the Mech runs with its own movement.
+- **Car destroyed:** the driver is thrown out of the car into the air, lands, gets up and only then runs.
+- **Start lights:** glowing discs in front of the lamps, and the light on the surroundings has the strength and reach of the
+  original.
+- **Replay:** now also shows weapons, explosions, their sounds, objects that were knocked over and moving objects.
+
 ## 1.2.1 (29.12.2026)
 
 **DE**

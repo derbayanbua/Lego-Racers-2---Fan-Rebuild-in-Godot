@@ -31,6 +31,7 @@ func _initialize() -> void:
 		await physics_frame
 	var lights = race.start_signal
 	_check(lights.lamp_count() == 3, "three lights at the start gate")
+	_check(lights.flares.all(func(f: Array) -> bool: return f.size() == 2 and not f[0].visible and f[0].material_override.albedo_texture != null), "two dark flares per light")
 	var seen: Dictionary = {}
 	var ticks: int = 0
 	while race.players[0].race.snapshot().phase == "countdown":
@@ -44,6 +45,7 @@ func _initialize() -> void:
 	_check(seen.size() == 4 and absf(ticks / 60.0 - 8.2) < 0.1, "dark, one, two, three red, go after 8.2 s: %s %d" % [str(seen), ticks])
 	var car = race.players[0].vehicle
 	_check(lights._lamps[0][0].get_shader_parameter("emissive") == Vector3.UP, "green")
+	_check(lights.flares.all(func(f: Array) -> bool: return f[1].visible and f[1].material_override.albedo_color == Color.GREEN), "green flares")
 	_check((-car.global_basis.z).dot(car.velocity) > 11.0, "push of 12.5: %s" % str(car.velocity))
 	_check(float(car.control_state.transient_1f4) > 0.45, "more drive")
 	_check(race.players[1].vehicle.velocity.length() < 5.0, "none for the opponent")

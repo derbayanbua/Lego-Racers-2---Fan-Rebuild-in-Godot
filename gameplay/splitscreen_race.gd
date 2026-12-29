@@ -762,7 +762,7 @@ func _physics_process(delta: float) -> void:
 
 func _keep_for_replay(delta: float) -> void:
 	if players[0].race.snapshot().phase != "countdown" and not _result_shown:
-		replay.record(players.map(func(p: Dictionary) -> Node3D: return p.vehicle), _worth, delta)
+		replay.record(players.map(func(p: Dictionary) -> Node3D: return p.vehicle), _worth, delta, weapons, get("mobiles"))
 
 
 # True when the race goes on here: at the host, once everybody has loaded.
@@ -821,7 +821,7 @@ func _replay_ended() -> bool:
 
 
 func _stop_replay() -> void:
-	replay.time = -1.0
+	replay.stop()
 	_film_only(false)
 	_open_result()
 

@@ -197,6 +197,30 @@ func follow(row: Array) -> void:
 				Vector3(moved[at + 1], moved[at + 2], moved[at + 3]))
 
 
+# For the action replay: the loose objects that have moved since `known`, and all rides.
+func picture(known: Array) -> Array:
+	if known.is_empty():
+		known.assign(loose.map(func(entry: Dictionary) -> Transform3D: return entry.home))
+	var moved: Dictionary = {}
+	for i: int in range(loose.size()):
+		if loose[i].body.global_transform != known[i]:
+			known[i] = loose[i].body.global_transform
+			moved[i] = known[i]
+	return [moved, _rides().map(func(ride: Node3D) -> Transform3D: return ride.transform)]
+
+
+func show_picture(kept: Array) -> void:
+	for i: int in kept[0]:
+		loose[i].body.global_transform = kept[0][i]
+	var rides: Array = _rides()
+	for i: int in range(rides.size()):
+		rides[i].transform = kept[1][i]
+
+
+func _rides() -> Array:
+	return _links.map(func(ride: Dictionary) -> Node: return ride.node) + _turning.map(func(spinner: Node) -> Node: return spinner.get_parent())
+
+
 func _physics_process(delta: float) -> void:
 	if follows:
 		return

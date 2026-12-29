@@ -481,8 +481,7 @@ func _add_vehicle_visual(vehicle: Node3D, color: Color) -> void:
 	var rival: Dictionary = _rival(vehicle)
 	if not rival.is_empty() and BOSS_WALKS.has(rival.look):
 		_add_figure(vehicle, "Boss", rival.look)
-		vehicle.health_max = INF # [A] a runner has no bricks to lose
-		vehicle.health = INF
+		vehicle.become_runner(rival.look)
 		original_cars += 1
 		return
 	if not rival.is_empty():
@@ -559,9 +558,10 @@ func _tick_figures(vehicle: Node3D, delta: float) -> void:
 		PlayerFigure.lean(driver, float(vehicle.wheel_angle), delta, impact)
 	var boss = vehicle.get_node_or_null("Boss")
 	if boss != null:
-		var before: float = boss.player.current_animation_position if boss.player != null and boss.idle == "run_loop" else 1.0e6
-		_play_figure(boss, "run_loop" if vehicle.velocity.length() > 3.0 else "idle_loop", delta) # [A]
-		if life != null and boss.idle == "run_loop" and str(_race_config.get("world", "")) == "mars": # 0x446790
+		var run: String = "superrun_loop" if boss.player.has_animation("superrun_loop") else "run_loop" # 0x446069, 0x43E239
+		var before: float = boss.player.current_animation_position if boss.idle == run else 1.0e6
+		_play_figure(boss, run if vehicle.run_blend > 0.3 else "idle_loop", delta * (vehicle.run_rate if vehicle.run_blend > 0.3 else 1.0))
+		if life != null and boss.idle == run and str(_race_config.get("world", "")) == "mars": # 0x446790
 			var now: float = boss.player.current_animation_position
 			for mark: Array in life.MARKS.BLUE:
 				var at: float = mark[0] / 30.0
@@ -583,7 +583,7 @@ func _tick_figures(vehicle: Node3D, delta: float) -> void:
 		# shortcut: one animation at a time, blend them by weight if the change shows.
 		var turn: String = "" if absf(vehicle.run_turn) <= 0.1 else "leftturn_" if vehicle.run_turn > 0.0 else "rightturn_"
 		var running: bool = vehicle.run_blend > 0.5
-		_play_figure(runner, "run_%sloop" % turn if running else "idle_loop", delta * (vehicle.run_rate if running else 1.0))
+		_play_figure(runner, "inair_loop" if is_inf(vehicle.landing) else "run_%sloop" % turn if running else "idle_loop", delta * (vehicle.run_rate if running else 1.0))
 
 
 func _play_figure(figure, animation: String, delta: float) -> void:
@@ -1166,7 +1166,8 @@ func race_menu_text(key: String) -> String:
 
 # From gameplay/weapons/weapon_manager.gd; the car has lost its bricks by then.
 func on_weapon_hit(victim: int, _type_id: int) -> void:
-	_rumble(victim, 1.0)
+	if replay.time < 0.0:
+		_rumble(victim, 1.0)
 
 
 func _everyone_home() -> bool:

@@ -47,5 +47,6 @@ func _initialize() -> void:
 	for i in range(int(6.0 * 60)):
 		await physics_frame
 	_check(race._everyone_home(), "battle over after the 5 s outcome")
+	_check(car.landing <= 0.0 and car.is_on_floor(), "back on his feet")
 	print("BATTLE_RACE_CHECKS=%d FAILURES=%d %s" % [checks, failures.size(), str(failures)])
 	quit(0 if failures.is_empty() else 1)

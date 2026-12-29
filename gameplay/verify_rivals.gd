@@ -41,6 +41,7 @@ func _bricks(race) -> void:
 	car.take_damage(20.0)
 	race._show_bricks()
 	race._tick_figures(car, 0.02)
+	_check(is_inf(car.landing) and absf(car.velocity.y - 6.67) < 0.01 and car.get_node("Runner").idle == "inair_loop", "thrown up, in the air (%.2f)" % car.velocity.y)
 	_check(car.on_foot and loose.call(car) == 0 and car.get_node_or_null("Runner") != null, "on foot without bricks")
 	race.restart_race()
 	race._tick_figures(car, 0.02)
@@ -159,6 +160,7 @@ func run() -> void:
 	# The boss of Arctic runs, Xalax starts four cars with drivers, Rocket Racer
 	# brings his own values.
 	for config: Dictionary in [{"humans": 1, "ai": 1, "laps": 1, "track": 5, "world": "arctic", "foyer": true},
+			{"humans": 1, "ai": 1, "laps": 1, "track": 5, "world": "mars", "foyer": true},
 			{"humans": 1, "ai": 3, "laps": 1, "track": 1, "world": "carcraze", "foyer": true},
 			{"humans": 1, "ai": 1, "laps": 1, "track": 5, "world": "carcraze", "foyer": true}]:
 		root.set_meta(&"lr2_race_config", config)
@@ -172,10 +174,16 @@ func run() -> void:
 			await physics_frame
 		_check(race.ready_for_race and race.original_cars == race.players.size(), "%s starts %s" % [config.world, race.startup_error])
 		for player: Dictionary in race.players.slice(1):
-			var figure = player.vehicle.get_node_or_null("Boss" if config.world == "arctic" else "Driver")
+			var figure = player.vehicle.get_node_or_null("Boss" if config.world in ["arctic", "mars"] else "Driver")
 			_check(figure != null and figure.problems.is_empty() and figure.is_visible_in_tree(), "%s: figure of %s" % [config.world, player.name])
 			if config.world == "arctic":
 				_check(player.name == "Der Eisberg" and player.vehicle.velocity.length() > 3.0 and figure.player.current_animation == "run_loop", "the Berg runs: %s %s" % [player.name, figure.player.current_animation])
+			if config.world == "mars":
+				var fastest: float = 0.0
+				for _i: int in range(300):
+					await physics_frame
+					fastest = maxf(fastest, player.vehicle.velocity.length())
+				_check(fastest > 20.0 and fastest < 60.0 and figure.player.current_animation == "superrun_loop", "the Mech runs: %.1f %s" % [fastest, figure.player.current_animation])
 		if config.track == 5:
 			var boss: Node3D = race.players[1].vehicle
 			var own: Array = [boss.grip_bonus, boss.source_parameters.car_scalar_218]

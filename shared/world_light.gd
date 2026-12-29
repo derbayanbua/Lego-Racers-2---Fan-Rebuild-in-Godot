@@ -125,11 +125,11 @@ static func aim(light_name: String, way: Vector3) -> void:
 
 
 # A lamp the program adds itself; colour black takes it away.
-static func lamp(lamp_name: String, at: Vector3, colour: Vector3, reach: float) -> void:
+static func lamp(lamp_name: String, at: Vector3, colour: Vector3, reach: float, fall: Vector3) -> void:
 	lights = lights.filter(func(l: Dictionary) -> bool: return l.name != lamp_name)
 	if colour != Vector3.ZERO:
 		lights.append({"kind": POINT, "name": lamp_name, "ambient": Vector3.ZERO, "diffuse": colour, "specular": Vector3.ZERO,
-			"at": at, "reach": reach, "fall": Vector3(1.0, 0.0, 0.02)}) # [A] fall-off
+			"at": at, "reach": reach, "fall": fall})
 	_write()
 
 

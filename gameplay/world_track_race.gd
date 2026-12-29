@@ -106,7 +106,7 @@ func _build_track() -> Dictionary:
 func _place_gate_models() -> int:
 	for gate: Node in region.get_node("OriginalScenery").get_children():
 		if str(gate.get_meta(&"lr2_gate", "")).to_upper().contains("START_LIGHTS") and not is_battle() and not is_bonus():
-			start_signal.add_gate(gate)
+			start_signal.add_gate(gate, str(gate.get_meta(&"lr2_gate")).to_upper())
 	return gate_objects
 
 

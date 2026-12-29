@@ -135,6 +135,8 @@ func _clear_motion_inputs() -> void:
 	hit_guard = 0.0
 	grip_loss = 0.0
 	run_blend = 0.0
+	_boss_runs = false
+	run_rate = runner.get("low", 1.25)
 	wheel_angle = 0.0
 	nose_left = 0.0
 	_consumed_hit_events.clear()
@@ -201,7 +203,7 @@ func _advance_motion(delta: float) -> Dictionary:
 		hit_guard = maxf(hit_guard - delta, 0.0)
 		repair_gate = maxf(repair_gate - delta, 0.0)
 		grip_loss = maxf(grip_loss - GRIP_RECOVERY * delta, 0.0)
-		return _walk(stage, delta) if on_foot else _advance_four_wheels(stage, delta)
+		return _walk(stage, delta) if on_foot or not runner.is_empty() else _advance_four_wheels(stage, delta)
 	var forward: Vector3 = -global_basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
@@ -395,14 +397,39 @@ func weapon_hit(type: int, strength: float, factor: float = 1.0) -> float:
 	return amount * factor
 
 
-# The driver without his car (0x450720): runs until a pit gives him a new one.
-# [A] the body, its height and that he starts from a standstill.
+# The driver without his car: thrown up from where it stood (0x450500: 1 higher,
+# force 20000 for one step on his mass of 100), 1/3 s to get to his feet, then
+# he runs until a pit gives him a new one (0x450720). [A] the body and its height.
+const THROW_SPEED: float = 20000.0 / 100.0 / DriveProfile.SOURCE_RATE
+const LANDING_SECONDS: float = 1.0 / 3.0
+const WALKER_GRIP: float = 0.4 # share of the missing speed per original step, on the ground only (0x4527CF)
+const WALKER_SLOPE: float = 70.0 # 0x44EDF4
 const RUN_ROOT_SPEED: float = 3.6 # root motion of RUN_LOOP
 const WALKER_SIZE := Vector3(0.8, 1.7, 0.8)
 var on_foot: bool = false
 var run_blend: float = 0.0
 var run_rate: float = 1.25
 var run_turn: float = 0.0
+var landing: float = 0.0 # INF in the air, then the time to get up
+# The bosses that run (0x43E370, 0x4461E0): root = speed of their run animation
+# times their size, rate from low to high. [A] the body.
+const RUNNERS := {"theberg": {"root": 11.644 * 3.5, "low": 0.3, "high": 1.1}, "bluemech": {"root": 42.857, "low": 0.6, "high": 1.3}}
+const RUNNER_SIZE := Vector3(2.0, 2.0, 2.0)
+var runner: Dictionary = {}
+
+
+func become_runner(kind: String) -> void:
+	runner = RUNNERS[kind]
+	run_rate = runner.low
+	health_max = INF # [A] no bricks to lose
+	health = INF
+	_stand(RUNNER_SIZE)
+
+
+func _stand(size: Vector3) -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
+	floor_max_angle = deg_to_rad(WALKER_SLOPE)
+	_set_shape(size, -DriveProfile.RIDE_HEIGHT)
 
 
 func _set_shape(size: Vector3, bottom: float) -> void:
@@ -422,41 +449,77 @@ func _leave_car() -> void:
 	on_foot = true
 	run_blend = 0.0
 	run_rate = 1.25
-	velocity = Vector3.ZERO
+	landing = INF
+	velocity = Vector3.UP * THROW_SPEED
 	var ahead: Vector3 = -global_basis.z * Vector3(1, 0, 1)
 	global_basis = Basis.looking_at(ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD)
 	_clear_wheels()
-	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
-	_set_shape(WALKER_SIZE, -DriveProfile.RIDE_HEIGHT)
+	_stand(WALKER_SIZE)
+	move_and_collide(Vector3.UP)
 
 
 func _enter_car() -> void:
 	on_foot = false
+	landing = 0.0
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	floor_max_angle = PI / 4.0
 	_set_shape(rebuild_tuning.body_size, CHASSIS_BOTTOM)
 	_clear_wheels()
 
 
 func _walk(stage: Dictionary, delta: float) -> Dictionary:
 	var frames: float = delta * DriveProfile.SOURCE_RATE
-	run_blend = clampf(run_blend + (0.05 if ((_raw_input >> 8) & 4) != 0 else -0.03) * frames, 0.0, 1.0)
-	var steer: int = (_raw_input >> 16) & 255
-	run_turn = clampf((steer - 256 if steer >= 128 else steer) / 127.0, -1.0, 1.0)
-	if absf(run_turn) > 0.1:
-		rotate_y(deg_to_rad(100.0) * signf(run_turn) * delta)
-	if turbo_strength > 0.0:
-		run_rate = minf(run_rate + 2.0 * delta, 3.0 if turbo_strength <= 0.25 else 4.0)
-	else:
-		run_rate = maxf(run_rate - 5.0 * delta, 1.25)
-	var pace: float = 5.0 * (1.75 + run_rate) / 3.0 * RUN_ROOT_SPEED if run_blend > 0.05 else 0.0
-	var ahead: Vector3 = -global_basis.z * pace * run_blend
+	var standing: bool = is_on_floor() and velocity.y <= 0.0
+	if landing > 0.0:
+		landing = minf(landing, LANDING_SECONDS) - delta if standing else INF
+	var pace: float = 0.0
+	run_turn = 0.0
+	if landing <= 0.0:
+		var steer: int = (_raw_input >> 16) & 255
+		run_turn = clampf((steer - 256 if steer >= 128 else steer) / 127.0, -1.0, 1.0)
+		if absf(run_turn) > 0.1:
+			rotate_y(deg_to_rad(100.0) * signf(run_turn) * delta)
+		pace = _boss_pace(frames) if not runner.is_empty() else _driver_pace(frames)
+	var share: float = 1.0 - pow(1.0 - WALKER_GRIP, frames) if standing else 0.0
+	var ahead: Vector3 = velocity.lerp(-global_basis.z * pace, share)
 	velocity = Vector3(ahead.x, velocity.y - float(rebuild_tuning.gravity) * delta, ahead.z)
 	var before: Vector3 = global_position
+	var requested: Vector3 = velocity
 	move_and_slide()
+	if not runner.is_empty():
+		_collision_response(requested, delta)
 	if is_on_floor():
-		velocity.y = maxf(velocity.y, 0.0)
+		velocity.y = minf(velocity.y, 0.0)
+	if not runner.is_empty():
+		wheel_contacts = 4 if is_on_floor() else 0
 	control_state = stage.state.duplicate()
 	return {"valid": true, "state": control_state.duplicate(), "position": global_position, "displacement": global_position - before, "velocity": velocity, "on_floor": is_on_floor(), "error": ""}
+
+
+func _driver_pace(frames: float) -> float:
+	run_blend = clampf(run_blend + (0.05 if ((_raw_input >> 8) & 4) != 0 else -0.03) * frames, 0.0, 1.0)
+	if turbo_strength > 0.0:
+		run_rate = minf(run_rate + frames / 15.0, 3.0 if turbo_strength <= 0.25 else 4.0)
+	else:
+		run_rate = maxf(run_rate - frames / 6.0, 1.25)
+	return 5.0 * (1.75 + run_rate) / 3.0 * RUN_ROOT_SPEED * run_blend if run_blend > 0.05 else 0.0
+
+
+# Standing until the gas comes; the brake or letting go for long stops him.
+var _boss_runs: bool = false
+
+
+func _boss_pace(frames: float) -> float:
+	var keys: int = (_raw_input >> 8) & 255
+	if not _boss_runs:
+		_boss_runs = keys & 4 != 0
+	else:
+		run_rate = minf(run_rate + (-0.15 if keys & 2 else 0.05 if keys & 4 else -0.01) * frames, runner.high)
+		if run_rate < runner.low:
+			run_rate = runner.low
+			_boss_runs = false
+	run_blend = move_toward(run_blend, 1.0 if _boss_runs else 0.0, 0.04 * frames)
+	return run_blend * run_rate * runner.root
 
 
 func _raise_shield(impact: float) -> void:
@@ -591,7 +654,7 @@ func apply_source_type1_directional_motion(source_strength: float, source_direct
 # Values and formulas are source-backed (DriveProfile). [assumption] a wheel
 # finds the ground with a ray along the car's down axis, and wall hits only
 # take away velocity.
-# shortcut: a wall hit gives no turn, add the impulse at the contact once the original impulse is wanted.
+# shortcut: two cars push each other without turning, use the contact point as for walls if it is missed.
 const VEHICLE_GROUP: StringName = &"lr2_four_wheel_cars"
 # [assumption] height of the chassis box above the wheel centres: clear of the
 # road even with the springs fully in.

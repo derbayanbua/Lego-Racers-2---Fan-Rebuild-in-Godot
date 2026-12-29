@@ -93,6 +93,8 @@ const STATE_KEYS := ["held", "ready", "stealth", "loot", "fired", "hits_taken", 
 const EFFECT_KEYS := ["id", "type", "owner", "mode", "position", "velocity", "age", "life", "radius", "source_radius", "size",
 	"held", "ridden", "struck", "pulses", "lit", "let_go", "attached", "broken"]
 var echo: Array = [] # [sound, place] since the last report
+var heard: Array = [] # the same for the action replay
+var _following: bool = false
 var _spawned: int = 0
 
 
@@ -237,6 +239,7 @@ func to_row() -> Dictionary:
 func follow(row: Dictionary, delta: float) -> void:
 	if row.is_empty():
 		return
+	_following = true
 	for i: int in range(pickups.size()):
 		pickups[i].respawn = 1.0 if row.gone.has(i) else 0.0
 		pickups[i].node.visible = pickups[i].respawn <= 0.0
@@ -273,6 +276,7 @@ func follow(row: Dictionary, delta: float) -> void:
 	fx.tick(delta)
 	_follow_loops()
 	_shake_views()
+	_following = false
 
 
 func _meet_effect(row: Dictionary) -> void:
@@ -323,6 +327,7 @@ func hear(sounds: Array) -> void:
 	for sound: Variant in sounds:
 		if sound is Array and sound.size() == 2 and sound[0] is String and sound[1] is Vector3 and not sound[0].contains("..") and sound[0].ends_with(".wav"):
 			_sound(sound[0], sound[1], false)
+			heard.append(sound)
 
 
 func _shake_views() -> void:
@@ -1276,6 +1281,7 @@ const EFFECT_TEXTURES := {
 	"shadow": "pixels/64x64-ab9c47a962a457dba57bd3aac8b38d65d9e4502eda8176c3ceb51bbbcda80ace.png",
 	"fly_shadow": "pixels/64x64-3cf969cd1613b0947c4ef20a202c4653ef2ce11cf516713354fe4b79483c3273.png",
 	"mini_shadow": "pixels/32x32-eccd9ac779eaf7bfe47db40ffb30a8e84e9de7f9959a10c6b16bd05fb6e77896.png",
+	"start_flare": "pixels/128x128-36fa14cf69a9cd09e92564740c87b7e144533f2d49190cc5dc5505c58568ef2a.png",
 	"rageflame1": "pixels/64x32-16d6f96b314af2300a508591f0a6c6710830d4de0d2f0495013f1e1247be0fc0.png",
 	"rageflame2": "pixels/64x32-03321c49e6931cd244c5219210f84aaa3994f66280f06e8dde3c54b61f4330f2.png",
 	"rageflame3": "pixels/64x32-eed1d016e2eee5e4e8faf6d95475d6c2577bceb3b51130f80a846736275310a3.png",
@@ -1410,10 +1416,12 @@ func _stream(relative: String) -> AudioStreamWAV:
 func _play(relative: String, at: Vector3, _owner_index: int, loop: bool = false) -> AudioStreamPlayer3D:
 	events.append({"kind": "sound", "path": relative})
 	var lan = race.get("lan") if race != null else null
-	if lan != null and not loop:
-		if not lan.host:
-			return null # comes from the host, see hear(
-		echo.append([relative, at])
+	if not loop:
+		if _following or lan != null and not lan.host:
+			return null # comes from the host or the replay, see hear(
+		heard.append([relative, at])
+		if lan != null:
+			echo.append([relative, at])
 	return _sound(relative, at, loop)
 
 
