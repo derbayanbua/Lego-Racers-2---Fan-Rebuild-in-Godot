@@ -749,10 +749,8 @@ func _physics_process(delta: float) -> void:
 		return # Escape already left the scene this tick.
 	if not is_demo():
 		_update_huds()
-	var vehicles: Array = players.map(func(p: Dictionary) -> Node3D: return p.vehicle)
 	_worth = cameras.importance(players, weapons.states if weapons != null else [], standings()[0], delta)
-	if players[0].race.snapshot().phase != "countdown" and not _result_shown:
-		replay.record(vehicles, _worth, delta)
+	_keep_for_replay(delta)
 	if is_demo():
 		_tick_demo()
 		return
@@ -760,6 +758,11 @@ func _physics_process(delta: float) -> void:
 	_after_tick(delta)
 	if lan != null:
 		lan.send_state(delta)
+
+
+func _keep_for_replay(delta: float) -> void:
+	if players[0].race.snapshot().phase != "countdown" and not _result_shown:
+		replay.record(players.map(func(p: Dictionary) -> Node3D: return p.vehicle), _worth, delta)
 
 
 # True when the race goes on here: at the host, once everybody has loaded.
@@ -778,6 +781,7 @@ func _lan_tick(delta: float) -> bool:
 				_on_start()
 			_update_huds()
 			_worth = cameras.importance(players, weapons.states if weapons != null else [], standings()[0], delta)
+			_keep_for_replay(delta)
 			_watch_result(delta)
 			_shown_tick(delta)
 	_handle_global_keys()
@@ -1152,6 +1156,8 @@ func restart_race() -> Dictionary:
 		weapons.reset()
 	_result_shown = false
 	_result_wait = -1.0
+	if replay.time >= 0.0: # the host starts again while this one still watches
+		_film_only(false)
 	replay.clear()
 	cameras.clear()
 	_under_way = false
@@ -1301,13 +1307,16 @@ func _win_film() -> bool:
 
 # The action replay is offered except after a battle or a bonus game (0x4B9280).
 func _open_result(next: bool = _has_next_race()) -> void:
-	if lan != null: # shortcut: no replay, it would stop the host; let every computer play its own once wanted
-		_race_menu().open_result(next, _result_heading(), (["Platz %d" % players[lan.me].place] if hud_kind() == "race" else []) + _result_lines() + ([] if lan.host else ["Der Gastgeber entscheidet, wie es weitergeht."]))
-		if not lan.host:
-			race_menu.entries = [race_menu.entries.back()]
-		return
-	_race_menu().open_result(next, _result_heading(), _result_lines(), replay.length() > 0.0 and hud_kind() not in ["battle", "bonus"],
+	var lines: Array = _result_lines()
+	if hud_kind() == "race" and _view_count() == 1 and (lan != null or lines.is_empty()): # the display makes way for the menu
+		var own: Dictionary = players[_local_indices()[0]]
+		lines = ["Platz %d   %s" % [own.place, _format_time(float(own.finish_time))]] + lines
+	if not _leads():
+		lines.append("Der Gastgeber entscheidet, wie es weitergeht.")
+	_race_menu().open_result(next, _result_heading(), lines, replay.length() > 0.0 and hud_kind() not in ["battle", "bonus"],
 		_in_adventure(), _explorable_after())
+	if not _leads(): # everybody watches the replay for themselves, the rest is the host's
+		race_menu.entries = race_menu.entries.filter(func(e: Dictionary) -> bool: return e.action in ["replay", "continue"])
 
 
 func return_to_main_menu() -> Dictionary:

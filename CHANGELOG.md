@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.1 (29.12.2026)
+
+**DE**
+- **Sandy Bay lädt schneller:** Das Gelände wird aus den Höhendaten berechnet statt aus einer 30 MB großen Textdatei gelesen;
+  der Ladebalken bleibt am Anfang nicht mehr stehen.
+- **Netzwerkspiel:** Nach dem Rennen kann sich jeder die Wiederholung am eigenen Rechner ansehen.
+- **Ja/Nein-Fragen wie im Original:** in einer Zeile, Auswahl mit links und rechts, „Nein“ ist vorgewählt.
+- **Menüs** blenden beim Wechsel aus und ein.
+- **Ergebnis:** Bei nur einer Ansicht stehen Platz und Zeit im Ergebnismenü; vorher lagen Menü und Anzeige übereinander.
+
+**EN**
+- **Sandy Bay loads faster:** the ground is computed from the height data instead of being read from a 30 MB text file, and the
+  loading bar no longer stands still at the start.
+- **Network game:** after the race everybody can watch the replay on their own computer.
+- **Yes/no questions as in the original:** in one line, chosen with left and right, "No" is chosen first.
+- **Menus** fade out and in when they change.
+- **Result:** with a single view, place and time are in the result menu; before, menu and display lay on top of each other.
+
 ## 1.2.0 (28.12.2026)
 
 **DE**

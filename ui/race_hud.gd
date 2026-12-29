@@ -246,7 +246,8 @@ func _draw() -> void:
 	var state: Dictionary = player.race.snapshot()
 	var kind: String = race.hud_kind()
 	if state.phase == "finished" and kind == "race":
-		_draw_result(player, state)
+		if not race._result_shown or race._view_count() > 1: # [A] one view: the result menu lies on it and says it too
+			_draw_result(player, state)
 		return
 	_draw_speed()
 	if kind == "time":

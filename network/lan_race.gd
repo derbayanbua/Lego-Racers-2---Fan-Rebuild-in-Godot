@@ -86,10 +86,12 @@ func hear(index: int, message: Array) -> void:
 	match message[0]:
 		"state":
 			if message.size() == 8 and message[1] is int and message[1] == turn and _fits(message):
+				if race.replay.time >= 0.0: # watching the replay, only the newest counts afterwards
+					_states.clear()
 				if _states.is_empty() or message[2] > _states.back()[0]:
 					_states.append(message.slice(2))
 		"echo":
-			if message.size() == 3 and message[1] is int and message[1] == turn and message[2] is Array and race.ready_for_race and race.weapons != null:
+			if message.size() == 3 and message[1] is int and message[1] == turn and message[2] is Array and race.ready_for_race and race.weapons != null and race.replay.time < 0.0:
 				race.weapons.hear(message[2])
 		"restart":
 			if message.size() == 2 and message[1] is int and race.ready_for_race:

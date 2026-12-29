@@ -22,6 +22,37 @@ func load_track2_region() -> Dictionary:
  return load_region(TRACK2_BASE)
 func _fail(message: String) -> Dictionary:
  return {'ok': false, 'error': message}
+# The bundle's own mesh is 30 MB of text and takes seconds to read, but all of it
+# follows from the heights: points on the grid, normals = sum of the triangles
+# (x,z),(x+1,z),(x,z+1) and (x+1,z),(x+1,z+1),(x,z+1) around them.
+func _grid(heights: PackedByteArray,width: int,depth: int,scale: Array,translation: Array,origin: Array) -> Array:
+ var vertices := PackedVector3Array()
+ var normals := PackedVector3Array()
+ vertices.resize(width*depth)
+ normals.resize(width*depth)
+ var step := Vector3(scale[0],scale[1],scale[2])
+ var zero := Vector3((float(origin[0])-256.0)*step.x+float(translation[0]),float(translation[1]),(float(origin[1])-256.0)*step.z+float(translation[2]))
+ for z in range(depth):
+  preload("res://ui/loading_screen.gd").tick()
+  for x in range(width): vertices[z*width+x]=zero+Vector3(x,heights.decode_u16((z*width+x)*2),z)*step
+ for z in range(depth-1):
+  preload("res://ui/loading_screen.gd").tick()
+  for x in range(width-1):
+   var a:=z*width+x
+   var h00:=vertices[a].y
+   var h10:=vertices[a+1].y
+   var h01:=vertices[a+width].y
+   var h11:=vertices[a+width+1].y
+   var one:=Vector3((h00-h10)*step.z,step.x*step.z,(h00-h01)*step.x)
+   var two:=Vector3((h01-h11)*step.z,step.x*step.z,(h10-h11)*step.x)
+   normals[a]+=one
+   normals[a+1]+=one+two
+   normals[a+width]+=one+two
+   normals[a+width+1]+=two
+ for i in range(normals.size()): normals[i]=normals[i].normalized()
+ return [vertices,normals]
+
+
 func load_region(bundle: String=BASE) -> Dictionary:
  if bundle not in [BASE,TRACK2_BASE,ISLAND_BASE,'res://assets/imported_private/sandy-region-v2/']: return _fail('Unsupported region bundle')
  if _loaded: return _fail('Region already loaded')
@@ -43,16 +74,20 @@ func load_region(bundle: String=BASE) -> Dictionary:
  var expected_files := ['mesh-data.json','terrain-heights.u16le','terrain-region.json']
  var checked: Array[String] = []
  for item in manifest.get('files', []):
+  preload("res://ui/loading_screen.gd").tick()
   if not item is Dictionary: return _fail('Invalid file entry')
   var filename := str(item.get('name',''))
   var packed_name: bool=filename.begins_with('terrain-record-') and filename.ends_with('-points8.bin') and filename.trim_prefix('terrain-record-').trim_suffix('-points8.bin').is_valid_int()
   if (filename not in expected_files and filename!=coverage_file and not packed_name) or filename in checked: return _fail('Unexpected file')
+  if island and filename=='mesh-data.json': # not read, see _grid(
+   checked.append(filename)
+   continue
   if FileAccess.get_file_as_bytes(bundle + filename).size() != int(item.get('bytes',-1)) or FileAccess.get_sha256(bundle+filename) != item.get('sha256',''): return _fail('File hash/size mismatch')
   checked.append(filename)
  for required in expected_files:
   if required not in checked: return _fail('Incomplete file list')
  var metadata = JSON.parse_string(FileAccess.get_file_as_string(bundle + 'terrain-region.json'))
- var data = JSON.parse_string(FileAccess.get_file_as_string(bundle + 'mesh-data.json'))
+ var data = {'winding':'godot_clockwise_top_surface'} if island else JSON.parse_string(FileAccess.get_file_as_string(bundle + 'mesh-data.json'))
  if not metadata is Dictionary or not data is Dictionary: return _fail('Invalid region JSON')
  var width := int(metadata.get('width',0))
  var depth := int(metadata.get('depth',0))
@@ -61,7 +96,7 @@ func load_region(bundle: String=BASE) -> Dictionary:
  var raw_vertices = data.get('vertices',[])
  var raw_normals = data.get('normals',[])
  var raw_indices = data.get('indices',[])
- if raw_vertices.size() != width*depth or raw_normals.size() != width*depth or raw_indices.size() != (width-1)*(depth-1)*6: return _fail('Invalid mesh counts')
+ if not island and (raw_vertices.size() != width*depth or raw_normals.size() != width*depth or raw_indices.size() != (width-1)*(depth-1)*6): return _fail('Invalid mesh counts')
  var heights:=FileAccess.get_file_as_bytes(bundle+'terrain-heights.u16le')
  if heights.size()!=width*depth*2: return _fail('Height dimensions mismatch')
  var mapping=metadata.get('source_transform',{})
@@ -89,7 +124,11 @@ func load_region(bundle: String=BASE) -> Dictionary:
  for value in raw_indices:
   if not (value is float or value is int) or float(value)!=floor(float(value)) or value<0 or value>=vertices.size(): return _fail('Invalid index')
   indices.append(int(value))
- for z in range(depth-1):
+ if island:
+  var grid: Array=_grid(heights,width,depth,scale,translation,origin)
+  vertices=grid[0]
+  normals=grid[1]
+ for z in range(0 if island else depth-1):
   for x in range(width-1):
    var a:=z*width+x
    var wanted: Array[int]=[a,a+1,a+width,a+1,a+width+1,a+width]
@@ -103,6 +142,7 @@ func load_region(bundle: String=BASE) -> Dictionary:
   if not read.ok: return _fail(read.error)
   indices.clear()
   for z in range(depth-1):
+   preload("res://ui/loading_screen.gd").tick()
    for x in range(width-1):
     var a:=z*width+x
     if read.holes[a]==0: indices.append_array(PackedInt32Array([a,a+width+1,a+width,a,a+1,a+width+1]))
@@ -143,7 +183,10 @@ func load_region(bundle: String=BASE) -> Dictionary:
  var collision := CollisionShape3D.new()
  var shape := ConcavePolygonShape3D.new()
  var faces := PackedVector3Array()
- for index in indices: faces.append(vertices[index])
+ faces.resize(indices.size())
+ for i in range(indices.size()):
+  if i%4096==0: preload("res://ui/loading_screen.gd").tick()
+  faces[i]=vertices[indices[i]]
  shape.set_faces(faces)
  collision.shape=shape
  body.add_child(collision)

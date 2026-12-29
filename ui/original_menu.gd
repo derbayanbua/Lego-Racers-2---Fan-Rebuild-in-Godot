@@ -372,11 +372,12 @@ func show_screen(next: String, push: bool = true) -> void:
 	_remembered[screen] = selected
 	if push and next != screen:
 		_stack.append(screen)
+	_leave()
 	screen = next
 	selected = clampi(int(_remembered.get(screen, 0)), 0, entries().size() - 1)
 	_status.text = ""
 	_render()
-	Overlay.fade_in(_status.get_parent())
+	Overlay.fade_in(_status.get_parent(), Overlay.FADE)
 
 
 func move(direction: int) -> int:
@@ -392,6 +393,7 @@ func back() -> String:
 	if screen.begins_with("lan"):
 		return _leave_lan()
 	var previous: String = _stack.pop_back()
+	_leave()
 	_remembered[screen] = selected
 	screen = previous
 	selected = int(_remembered.get(screen, 0))
@@ -399,7 +401,7 @@ func back() -> String:
 	_render()
 	if screen == "lan_lobby":
 		_show_lan()
-	Overlay.fade_in(_status.get_parent())
+	Overlay.fade_in(_status.get_parent(), Overlay.FADE)
 	last_action = {"kind": "back", "to": screen}
 	return screen
 
@@ -1199,6 +1201,26 @@ func _new_label(called: String, font: Font, colour: Color) -> Label:
 	return label
 
 
+# The menu that goes fades out first (0x41D100): its texts move to a sheet of their own.
+func _leave() -> void:
+	if not is_inside_tree() or _rows.is_empty():
+		return
+	var old := Control.new()
+	old.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	old.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	old.modulate.a = _status.get_parent().modulate.a
+	old.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var inside: Rect2 = _inside()
+	old.draw.connect(func() -> void: Overlay.draw_boxes(old, assets, inside, Overlay.PLAIN_BOX))
+	add_child(old)
+	old.add_child(_header_label.duplicate())
+	for row: Control in _rows:
+		row.reparent(old, false)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.clear()
+	Overlay.fade_out(old).tween_callback(old.queue_free)
+
+
 func _render() -> void:
 	var definition: Dictionary = SCREENS[screen]
 	_header_label.text = assets.text(str(definition.header)) if screen != "title" else assets.text("MAIN_MENU")
@@ -1252,10 +1274,14 @@ func _put(label: Label, at: Vector2, letters: float) -> void:
 
 
 func _draw_box() -> void:
+	Overlay.draw_boxes(_paper, assets, _inside(), Overlay.PLAIN_BOX)
+
+
+func _inside() -> Rect2:
 	var inside: Rect2 = _header_label.get_rect()
 	for row: Label in _rows:
 		inside = inside.merge(row.get_rect())
-	Overlay.draw_boxes(_paper, assets, inside, Overlay.PLAIN_BOX)
+	return inside
 
 
 # The chosen entry breathes in its colour, its symbol comes to the front of the wheel.

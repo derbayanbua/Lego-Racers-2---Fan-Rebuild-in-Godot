@@ -25,15 +25,21 @@ func _initialize() -> void:
 	m.cursor = 1
 	_check(m.confirm() == "" and m.kind == "confirm", "restart asks first")
 	_check(m.t("R_U_SURE") == "BIST DU SICHER?", "confirm heading")
+	_check(m.cursor == 1 and m._asked == "RESTART" and m.t(str(m.entries[1].key)) == "NEIN", "no is chosen first")
+	m.move(1)
+	_check(m.cursor == 1 and m._fading == null and m.get_children().any(func(n: Node) -> bool: return n.get_script() == Menu), "up and down do nothing here, the old menu fades out")
+	m._draw_lines(false)
+	_check(m._places.size() == 2 and m._places[0].end.x < m._places[1].position.x and m._places[0].position.y == m._places[1].position.y, "yes and no in one line")
+	m.adjust(-1)
 	_check(m.confirm() == "restart", "confirmed restart")
 	m.open_pause("battle")
 	m.cursor = 4
 	_check(m.confirm() == "" and m.kind == "confirm", "quit asks first")
-	m.cursor = 1
 	m.confirm()
 	_check(m.kind == "pause" and str(m.entries[4].key) == "QUIT_BATTLE", "no goes back to the same pause menu")
 	m.cursor = 4
 	m.confirm()
+	m.adjust(-1)
 	_check(m.confirm() == "quit", "confirmed quit")
 	m.open_pause("adventure", false)
 	_check(m.entries.size() == 4 and not str(m.entries).contains("RESTART"), "foyer pause has no restart")

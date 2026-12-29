@@ -24,6 +24,7 @@ const OriginalFont = preload("res://ui/original_font.gd")
 const ANCHOR := Vector2(0.5, 0.45)
 const HEADING: float = -0.18
 const ROW: float = 0.06
+const FADE: float = 0.25
 const HEADING_SCALE: float = 0.7 * 0.5
 const HINT_SCALE: float = 0.7
 const HEADING_COLOUR := Color8(210, 120, 20)
@@ -65,11 +66,13 @@ var _mode: String = "race"
 var _restartable: bool = true
 var _explorable: bool = false
 var _title: String = ""
+var _asked: String = "" # what the yes/no question is about
 var _paper := Control.new()
 var _pictures = Pictures.new()
 var _places: Array = [] # of the entries, for the mouse
 var _age: float = 0.0
 var _held: Dictionary = {}
+var _fading = null # the menu that goes
 var _codes := KeyCodes.new()
 var _sfx := AudioStreamPlayer.new()
 var talk_box := preload("res://ui/talk_box.gd").new()
@@ -78,7 +81,8 @@ var talk_box := preload("res://ui/talk_box.gd").new()
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	strings.load_language()
+	if not strings.is_loaded():
+		strings.load_language()
 	_audio = Audio.load_settings()
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -157,13 +161,19 @@ func open_jump_points() -> void:
 	talk_box.say("SPARKY", t("NPC_SP_JMPT"))
 
 
+# YES/NO in one line, chosen with left and right, NO first (0x41B0D0, 0x41B550).
+# [A] the lines above it stand one row apart.
 func _open_confirm(action: String) -> void:
+	_leave()
+	_asked = str(entries[cursor].key)
 	kind = "confirm"
 	entries = [{"key": "YES", "action": action}, {"key": "NO", "action": "back"}]
-	_show("R_U_SURE")
+	_show("PAUSED")
+	cursor = 1
 
 
 func _open_volume(entry: Dictionary) -> void:
+	_leave()
 	kind = "volume"
 	entries = [entry]
 	_show("PAUSED")
@@ -180,15 +190,45 @@ func _show(title_key: String) -> void:
 	cursor = 0
 	_title = t(title_key)
 	visible = true
-	fade_in(_paper)
+	fade_in(_paper, FADE if is_instance_valid(_fading) else 0.0)
+	_fading = null
 
 
-# A new menu fades in (0x41D100). shortcut: the old one goes at once, fade it out for
-# a quarter of a second first if the change looks hard.
-static func fade_in(menu: Control) -> void:
+# One menu takes the place of another: a quarter of a second out, then a quarter in
+# (0x41D100). The old one lives on as a picture of itself, keys go to the new one.
+func _leave() -> void:
+	if not visible or not is_inside_tree():
+		return
+	var old = new_like()
+	add_child(old)
+	old.set_process(false)
+	old.visible = true
+	old._paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	old._paper.modulate.a = _paper.modulate.a
+	fade_out(old._paper).tween_callback(old.queue_free)
+	_fading = old
+
+
+func new_like() -> CanvasLayer:
+	var old = get_script().new()
+	for what: String in ["strings", "entries", "cursor", "kind", "_title", "_asked", "info_lines", "_age"]:
+		old.set(what, get(what))
+	return old
+
+
+static func fade_out(menu: Control) -> Tween:
+	var tween: Tween = menu.create_tween()
+	tween.tween_property(menu, "modulate:a", 0.0, FADE)
+	return tween
+
+
+static func fade_in(menu: Control, after: float = 0.0) -> void:
 	if menu.is_inside_tree():
 		menu.modulate.a = 0.0
-		menu.create_tween().tween_property(menu, "modulate:a", 1.0, 0.25)
+		if menu.has_meta("fade"): # the last change was quicker than its fade
+			menu.get_meta("fade").kill()
+		menu.set_meta("fade", menu.create_tween())
+		menu.get_meta("fade").tween_property(menu, "modulate:a", 1.0, FADE).set_delay(after)
 
 
 # Where the knob of the dial sits, from its middle: 0 = lower end at the left.
@@ -243,6 +283,23 @@ func _draw_lines(paint: bool) -> Rect2:
 			y += ROW
 			box = box.merge(_line(line, y, small, OriginalFont.SMALL_EM, Color.WHITE, paint))
 	_places = []
+	if kind == "confirm":
+		for line: String in [_asked, "R_U_SURE"]:
+			y += ROW
+			box = box.merge(_line(t(line), y, small, OriginalFont.SMALL_EM, Color.WHITE, paint))
+		y += 0.05
+		var whole: Rect2 = _line(t("YES") + "/" + t("NO"), y, small, OriginalFont.SMALL_EM, Color.WHITE, false)
+		var x: float = whole.position.x
+		for i: int in range(3):
+			var word: String = [t("YES"), "/", t("NO")][i]
+			var wide: float = _line(word, y, small, OriginalFont.SMALL_EM, Color.WHITE, false).size.x
+			if i != 1:
+				_places.append(Rect2(x, whole.position.y, wide, whole.size.y))
+			if paint:
+				var px: int = maxi(int(round(OriginalFont.SMALL_EM * _paper.size.y / 480.0)), 1)
+				_paper.draw_string(small, Vector2(x, whole.position.y + small.get_ascent(px)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, chosen_colour(_age) if i == cursor * 2 else Color.WHITE)
+			x += wide
+		return box.merge(whole).merge(_hint(y + 0.08, paint))
 	for i: int in range(entries.size()):
 		y += ROW
 		var colour: Color = Color.WHITE
@@ -264,9 +321,13 @@ func _draw_lines(paint: bool) -> Rect2:
 			var beside := Vector2(word.size.x * 0.5 + 0.03 * _unit().x, 0)
 			_picture("PA ADJUST ARROW LEFT", middle + Vector2(0, 0.145 * _unit().y) - beside, ARROW)
 			_picture("PA ADJUST ARROW RIGHT", middle + Vector2(0, 0.145 * _unit().y) + beside, ARROW)
-		var hint: String = t("SELECT_BACK").replace("~~X", t("BUTT_SELECT")).replace("~~T", t("BUTT_CANCEL"))
-		box = box.merge(_line(hint, y + DIAL.y + 0.03, small, OriginalFont.SMALL_EM * HINT_SCALE, Color.WHITE, paint))
+		box = box.merge(_hint(y + DIAL.y + 0.03, paint))
 	return box
+
+
+func _hint(y: float, paint: bool) -> Rect2:
+	var hint: String = t("SELECT_BACK").replace("~~X", t("BUTT_SELECT")).replace("~~T", t("BUTT_CANCEL"))
+	return _line(hint, y, OriginalFont.small(), OriginalFont.SMALL_EM * HINT_SCALE, Color.WHITE, paint)
 
 
 # The box around `inside` with its shadow; for the main menu too.
@@ -313,13 +374,17 @@ func _on_mouse(event: InputEvent) -> void:
 
 # Navigation; returns the chosen action or "".
 func move(step: int) -> void:
-	if entries.is_empty():
+	if entries.is_empty() or kind == "confirm":
 		return
+	_click("UPDOWN")
 	cursor = posmod(cursor + step, entries.size())
 
 
 func adjust(step: int) -> void:
 	var key: String = str(entries[cursor].action)
+	if kind == "confirm" and cursor != (0 if step < 0 else 1):
+		cursor = 0 if step < 0 else 1
+		_click("HORIZONT")
 	if kind != "volume":
 		return
 	_audio[key] = clampi(_audio[key] + step, 0, Audio.STEPS)
@@ -348,6 +413,7 @@ func confirm() -> String:
 func back() -> String:
 	if kind == "confirm" or kind == "volume":
 		var from: String = str(entries[0].action)
+		_leave()
 		open_pause(_mode, _restartable, _explorable)
 		cursor = maxi(entries.find_custom(func(e): return e.action.trim_suffix("_ask") == from), 0)
 		return ""
@@ -362,8 +428,8 @@ func _process(delta: float) -> void:
 		return
 	_age += delta
 	_paper.queue_redraw()
-	_edge("up", Input.is_physical_key_pressed(KEY_UP) or _pad(JOY_BUTTON_DPAD_UP), func(): _click("UPDOWN"); _turn("U", move.bind(-1)))
-	_edge("down", Input.is_physical_key_pressed(KEY_DOWN) or _pad(JOY_BUTTON_DPAD_DOWN), func(): _click("UPDOWN"); _turn("D", move.bind(1)))
+	_edge("up", Input.is_physical_key_pressed(KEY_UP) or _pad(JOY_BUTTON_DPAD_UP), func(): _turn("U", move.bind(-1)))
+	_edge("down", Input.is_physical_key_pressed(KEY_DOWN) or _pad(JOY_BUTTON_DPAD_DOWN), func(): _turn("D", move.bind(1)))
 	_edge("left", Input.is_physical_key_pressed(KEY_LEFT) or _pad(JOY_BUTTON_DPAD_LEFT), func(): _turn("L", adjust.bind(-1)))
 	_edge("right", Input.is_physical_key_pressed(KEY_RIGHT) or _pad(JOY_BUTTON_DPAD_RIGHT), func(): _turn("R", adjust.bind(1)))
 	_edge("ok", Input.is_physical_key_pressed(KEY_ENTER) or _pad(JOY_BUTTON_A), func(): _click("SELECT"); confirm())

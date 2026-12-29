@@ -247,6 +247,7 @@ static func read_holes(root: String) -> Dictionary:
 	var holes := PackedByteArray()
 	holes.resize(GRID * GRID)
 	for column: int in range(RECORDS):
+		preload("res://ui/loading_screen.gd").tick()
 		for row: int in range(RECORDS):
 			var bytes := FileAccess.get_file_as_bytes(root + "terrain-record-%d-points8.bin" % (column * RECORDS + row))
 			if bytes.size() != POINTS * POINTS * 8:
