@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.4 (30.12.2026)
+
+**DE**
+- **Zusammenstöße nach dem Original:** Autos, Bosse und lose Gegenstände geben ihren Schwung so weiter wie im Original, und
+  beide Seiten drehen sich dabei. Lange Autos nehmen Stöße schwächer an als kurze.
+- **Der Körper des Autos folgt seinen Steinen:** Er ist so groß wie Fahrgestell und Steine zusammen und schrumpft, wenn Steine
+  abfallen.
+- **Autos ohne Räder** (Kufen, Ketten, Schweber) gleiten knapp über dem Boden, und Räder federn sichtbar.
+- **Mehr Gegner:** Wie im Original starten je nach Grafikstufe 4 (Niedrig), 6 (Mittel) oder 8 Autos (Hoch, Ultra). Bonusspiele
+  und Vorführfahrt haben immer 8.
+- **Gegner** schätzen beim Überholen und Ausweichen die wahre Größe der Autos und Gegenstände ein.
+- **Tore im Foyer:** Größe und Ziel stehen in den Weltdaten und werden jetzt von dort gelesen. Dino Island hat dadurch wieder
+  sein Tor zurück nach Sandy Bay. Nach einem Rennen oder Bonusspiel steht das Auto am richtigen Platz.
+- **Bonusspiele:** Verlorene Teile prallen ab und lassen sich erst nach 2 Sekunden wieder aufsammeln.
+- **Slizer** trifft mit zwei Kugeln nebeneinander, Waffensteine und Bonusteile sind etwas leichter zu berühren.
+- **Goldener Stein:** Die Meldung dazu ist ein Zusatz dieses Nachbaus und erscheint in „Classic“ nicht mehr.
+
+**EN**
+- **Collisions as in the original:** cars, bosses and loose objects pass on their momentum as in the original, and both sides
+  turn. Long cars take weaker knocks than short ones.
+- **The body of a car follows its bricks:** it is as big as chassis and bricks together and shrinks when bricks fall off.
+- **Cars without wheels** (skis, tracks, hovercraft) glide just above the ground, and wheels visibly move
+  with their springs.
+- **More opponents:** as in the original, 4 (Low), 6 (Medium) or 8 cars (High, Ultra) start, depending on the graphics level.
+  Bonus games and the demo drive always have 8.
+- **Opponents** judge the true size of cars and objects when they overtake and steer clear.
+- **Gates in the foyer:** size and destination are part of the world data and are now read from there. Dino Island has its gate
+  back to Sandy Bay again. After a race or a bonus game the car stands in the right place.
+- **Bonus games:** lost parts bounce and can only be picked up again after 2 seconds.
+- **Slizer** hits with two balls side by side; weapon bricks and bonus parts are a little easier to touch.
+- **Golden brick:** the message is an addition of this rebuild and no longer appears in "Classic".
+
 ## 1.2.3 (29.12.2026)
 
 **DE**

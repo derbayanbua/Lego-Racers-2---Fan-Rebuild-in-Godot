@@ -9,8 +9,7 @@
 # Use, flight and hits follow own notes: a new weapon needs 5 s
 # (or a press of the fire key) until it is ready, holding and letting go of the
 # key steers Nemesis, Slizer, Corkscrew and Thunderball.
-# Rebuild assumptions [A]: pickup radius/respawn,
-# the Bloodhound keeps 0.9 above the ground, when the computer lets go of the key,
+# Rebuild assumptions [A]: the Bloodhound keeps 0.9 above the ground, when the computer lets go of the key,
 # runners neither collect nor fire, sound attenuation.
 extends Node3D
 
@@ -22,7 +21,7 @@ const WorldObjects = preload("res://worlds/island_world_objects.gd")
 const WeaponEffects = preload("res://gameplay/weapons/weapon_effects.gd")
 const RaceSounds = preload("res://gameplay/race_sounds.gd")
 
-const PICKUP_HALF := Vector3(0.97, 0.97, 0.97) # [O] size of the model, taken by contact
+const PICKUP_HALF := Vector3(1.2, 1.2, 1.2) # [O] COLD box of plasball.md2, taken by contact
 const PICKUP_RESPAWN: float = 12.0      # [O] 10 s gone + 2 s wait (DAT_005339E4/E0)
 const PICKUP_SPIN: float = 1.0          # [O] 1 rad/s (FUN_004898a0)
 const PICKUP_BOB: float = 0.2           # [O] sin(3 t) * 0.2 (FUN_004898a0)
@@ -71,7 +70,8 @@ const WHIRL_PULL: float = 0.8           # [O] per step
 const WHIRL_GRIP: float = 0.05          # [O] per step
 const ICE_RADIUS: float = 5.0           # [O] DAT_0053374C
 const ICE_DEPTH: float = 7.0            # [O] FUN_00486510
-const HIT_RADIUS := {4: 1.0, 5: 1.5}    # [O] balls in the COLD blocks of the drill and the disc (two beside each other)
+# [O] balls in the COLD blocks, {place in the model: radius}; the disc has two.
+const HIT_BALLS := {4: {Vector3(0, 1, 0): 1.0}, 5: {Vector3(0, 0, 0.75): 0.75, Vector3(0, 0, -0.75): 0.75}}
 
 const PlayerSettings = preload("res://shared/player_settings.gd")
 
@@ -954,12 +954,18 @@ func _ground_below(at: Vector3) -> Dictionary:
 
 
 # New place of a flying weapon; false when it met a car.
-func _fly(effect: Dictionary, next: Vector3, reach: float, body: bool = false) -> bool:
+func _fly(effect: Dictionary, next: Vector3, reach: float) -> bool:
 	effect.position = next
 	effect.node.global_position = next
 	if effect.velocity.length() > 0.1 and absf(effect.velocity.normalized().y) < 0.99:
 		effect.node.look_at(next + effect.velocity, Vector3.UP)
-	for victim: int in _victims(int(effect.owner), next, reach, body):
+	var met: Array[int] = []
+	if HIT_BALLS.has(int(effect.type)):
+		for place: Vector3 in HIT_BALLS[int(effect.type)]:
+			met.append_array(_victims(int(effect.owner), effect.visual.global_transform * place, HIT_BALLS[int(effect.type)][place], true))
+	else:
+		met = _victims(int(effect.owner), next, reach)
+	for victim: int in met:
 		_hit(victim, int(effect.type), int(effect.owner), Types.STRENGTH[int(effect.type)])
 		_play(Types.INFO[int(effect.type)].sounds.hit, next, victim)
 		return false
@@ -1011,7 +1017,7 @@ func _tick_missile(effect: Dictionary, delta: float) -> bool:
 			next = slope.position + slope.normal * 0.3
 	effect.velocity = velocity
 	_turn_missile(effect, delta)
-	return _fly(effect, next, HIT_RADIUS[int(effect.type)], true) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
+	return _fly(effect, next, 0.0) and next.distance_to(_pos(int(effect.owner))) < FLIGHT_REACH
 
 
 func _tick_blast(effect: Dictionary, delta: float) -> bool:

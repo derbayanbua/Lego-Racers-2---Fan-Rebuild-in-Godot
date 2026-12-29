@@ -116,13 +116,13 @@ func _fetch(race, count: int) -> void:
 
 # Guards drive their rounds.
 func _guards(world: String) -> void:
-	var race = await _start({"humans": 1, "ai": 3, "laps": 99, "track": 1, "world": world, "bonus": true, "variant": 1})
-	var way: Array = [0.0, 0.0, 0.0]
+	var race = await _start({"humans": 1, "ai": 7, "laps": 99, "track": 1, "world": world, "bonus": true, "variant": 1})
+	var way: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var last: Array = race.players.slice(1).map(func(p): return p.vehicle.global_position)
 	var resets: int = 0
 	for _i: int in range(1200):
 		await physics_frame
-		for g: int in range(3):
+		for g: int in range(7):
 			var at: Vector3 = race.players[g + 1].vehicle.global_position
 			if at.distance_to(last[g]) < 3.0:
 				way[g] += at.distance_to(last[g])

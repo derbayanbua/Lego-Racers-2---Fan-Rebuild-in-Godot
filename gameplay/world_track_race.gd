@@ -446,7 +446,7 @@ func films_after() -> Array:
 func back_to_foyer() -> Dictionary:
 	_handed_off = true
 	get_tree().root.set_meta(RACE_CONFIG_META, {"world": world_id, "humans": player_count, "ai": 0,
-		"return_track": -1 if is_bonus() or is_explore() else track_number, "place": best_human_place()})
+		"return_track": 5 + int(_race_config.get("variant", 1)) if is_bonus() else -1 if is_explore() else track_number, "place": best_human_place()})
 	ready_for_race = false
 	if change_scenes:
 		WorldFilms.play(get_tree(), world_id, films_after(), FOYER_SCENE)
@@ -480,8 +480,7 @@ func _add_vehicle_visual(vehicle: Node3D, color: Color) -> void:
 	if _world_number() == 3 and preload("res://ui/key_codes.gd").on(9):
 		var hover: Node3D = OriginalCar.build_named("HOVER1")
 		if hover != null:
-			hover.position = Vector3(0, -DriveProfile.RIDE_HEIGHT, 0)
-			vehicle.add_child(hover)
+			_set_car(vehicle, hover)
 			original_cars += 1
 			PlayerFigure.seat_driver(vehicle, "CASSIOPEIA")
 			return
@@ -498,8 +497,7 @@ func _add_vehicle_visual(vehicle: Node3D, color: Color) -> void:
 	if car == null:
 		super._add_vehicle_visual(vehicle, color)
 		return
-	car.position = Vector3(0, -DriveProfile.RIDE_HEIGHT, 0)
-	vehicle.add_child(car)
+	_set_car(vehicle, car)
 	original_cars += 1
 
 

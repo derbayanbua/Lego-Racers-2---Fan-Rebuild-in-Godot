@@ -74,8 +74,10 @@ func configure(parameters: Dictionary, tuning: Dictionary) -> Dictionary:
 		add_child(_motion_collision)
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = size
+	_car_shape = shape
+	_car_at = Vector3.UP * (size.y * 0.5 + CHASSIS_BOTTOM if four_wheels else 0.0)
 	_motion_collision.shape = shape
-	_motion_collision.position.y = size.y * 0.5 + CHASSIS_BOTTOM if four_wheels else 0.0
+	_motion_collision.position = _car_at
 	configured = true
 	return {"valid": true, "error": ""}
 
@@ -415,16 +417,21 @@ var landing: float = 0.0 # INF in the air, then the time to get up
 # The bosses that run (0x43E370, 0x4461E0): root = speed of their run animation
 # times their size, rate from low to high. Bodies from the COLD blocks of their
 # models: a ball, the Mech has a box over it (its centre from the ball's, half size).
-const RUNNERS := {"theberg": {"root": 11.644 * 3.5, "low": 0.3, "high": 1.1, "radius": 2.0, "mass": 1000.0}, "bluemech": {"root": 42.857, "low": 0.6, "high": 1.3, "radius": 7.0, "mass": 2000.0,
+const RUNNERS := {"theberg": {"root": 11.644 * 3.5, "low": 0.3, "high": 1.1, "radius": 2.0, "size": 4.984, "mass": 1000.0, "bounce": 0.1, "turn": 0.005}, "bluemech": {"root": 42.857, "low": 0.6, "high": 1.3, "radius": 7.0, "size": 21.144, "mass": 2000.0, "bounce": 0.2, "turn": 0.005,
 	"box": [Vector3(-0.025, 3.397, 0.056), Vector3(6.618, 7.94, 6.643)]}}
 var runner: Dictionary = {}
 var _upper_body: CollisionShape3D = null
 var _car_shape: BoxShape3D = null
+var _car_at: Vector3 = Vector3.ZERO
+var impact_share: float = 1.0
+var model_radius: float = 2.0 # size for the drivers (ai_driver.gd _miss)
+var _met: Dictionary = {} # car -> physics frame of the last contact it dealt with
 
 
 func become_runner(kind: String) -> void:
 	runner = RUNNERS[kind]
 	run_rate = runner.low
+	model_radius = runner.size
 	health_max = INF # [A] no bricks to lose
 	health = INF
 	_stand(runner.radius)
@@ -441,12 +448,10 @@ func _stand(radius: float) -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	floor_max_angle = deg_to_rad(WALKER_SLOPE)
 	platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING # a tumbling object would throw him
-	if _car_shape == null:
-		_car_shape = _motion_collision.shape
 	var ball := SphereShape3D.new()
 	ball.radius = radius
 	_motion_collision.shape = ball
-	_motion_collision.position.y = radius - DriveProfile.RIDE_HEIGHT
+	_motion_collision.position = Vector3.UP * (radius - DriveProfile.RIDE_HEIGHT)
 
 
 # Things to collect are taken by contact in the original: the box of the car (or
@@ -486,7 +491,7 @@ func _enter_car() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	floor_max_angle = PI / 4.0
 	_motion_collision.shape = _car_shape
-	_motion_collision.position.y = _car_shape.size.y * 0.5 + CHASSIS_BOTTOM
+	_motion_collision.position = _car_at
 	_clear_wheels()
 
 
@@ -520,41 +525,101 @@ func _walk(stage: Dictionary, delta: float) -> Dictionary:
 	return {"valid": true, "state": control_state.duplicate(), "position": global_position, "displacement": global_position - before, "velocity": velocity, "on_floor": is_on_floor(), "error": ""}
 
 
-# A runner knocks loose objects over and keeps the speed that leaves him; what
-# stands fast still stops him.
+# A runner takes the same impulses as a car; what stands fast still stops him.
 func _push_loose(requested: Vector3) -> void:
-	var left: Vector3 = requested
-	var met: Array[RigidBody3D] = []
+	var slid: Vector3 = velocity
 	var walls: Array[Vector3] = []
+	var met: Array[Object] = []
+	velocity = requested
 	for i: int in range(get_slide_collision_count()):
 		var c: KinematicCollision3D = get_slide_collision(i)
 		var n: Vector3 = c.get_normal()
-		var pushed := c.get_collider() as RigidBody3D
 		if n.y > 0.7:
 			continue
-		if pushed == null:
+		if not _movable(c.get_collider()):
 			walls.append(n)
-		elif not met.has(pushed):
-			met.append(pushed)
-			var closing: float = (left - velocity_of(pushed, c.get_position())).dot(n)
-			if closing < 0.0:
-				var mass: float = runner.get("mass", WALKER_MASS)
-				left += n * _knock(pushed, c.get_position(), n, closing, 1.0 / mass) / mass
+		elif not met.has(c.get_collider()):
+			met.append(c.get_collider())
+			_meet(c.get_collider(), c.get_position(), n)
 	if met.is_empty():
+		velocity = slid
 		return
 	for n: Vector3 in walls:
-		left -= n * minf(left.dot(n), 0.0)
-	velocity = Vector3(left.x, velocity.y, left.z)
+		velocity -= n * minf(velocity.dot(n), 0.0)
+	velocity.y = slid.y
 
 
-# Impulse between a body of this inverse mass and a loose object, no bounce.
-static func _knock(pushed: RigidBody3D, at: Vector3, n: Vector3, closing: float, inverse_mass: float) -> float:
-	var turn: Vector3 = pushed.global_basis.transposed() * (at - pushed.global_position).cross(n)
-	inverse_mass += 1.0 / pushed.mass + (turn.dot(turn / pushed.inertia) if pushed.inertia.x > 0.0 else 0.0)
-	var impulse: float = -closing / inverse_mass
-	pushed.freeze = false # asleep until hit
-	pushed.apply_impulse(-n * impulse, at - pushed.global_position)
-	return impulse
+# Contact of the original (0x4E6AD0, 0x4FC050, 0x4FC1F0): one impulse that turns
+# back the closing speed by 1 + both restitutions multiplied, at the point of
+# contact and with both bodies turning. Two passes a step there, one per tick here.
+func _meet(other: Object, at: Vector3, n: Vector3) -> void:
+	var closing: float = (velocity_of(self, at) - velocity_of(other, at)).dot(n)
+	if closing >= 0.0:
+		return
+	var resting: bool = closing >= -RESTING_SPEED
+	var give: float = yields(at, n)
+	var bounce: float = 0.0
+	if other is RigidBody3D:
+		var turn: Vector3 = other.global_basis.transposed() * (at - other.global_position).cross(n)
+		give += 1.0 / other.mass + (turn.dot(turn / other.inertia) if other.inertia.x > 0.0 else 0.0)
+		bounce = other.physics_material_override.bounce if other.physics_material_override != null else 0.0
+	elif _movable(other):
+		give += other.yields(at, n)
+		bounce = other.restitution()
+	var impulse: Vector3 = n * -closing * (1.0 if resting else 1.0 + restitution() * bounce) / give
+	take_impulse(impulse, at, resting)
+	if other is RigidBody3D:
+		other.freeze = false # asleep until hit
+		other.apply_impulse(-impulse, at - other.global_position)
+	elif _movable(other):
+		other.take_impulse(-impulse, at, resting)
+
+
+static func _movable(other: Object) -> bool:
+	return other is RigidBody3D or (other is CharacterBody3D and other.is_in_group(VEHICLE_GROUP) and not other.is_race_frozen())
+
+
+# A car's own is 0 (0x56D518).
+func restitution() -> float:
+	return 0.0 if not on_foot and runner.is_empty() else float(runner.get("bounce", 0.2))
+
+
+# Speed the point gets along n per unit of impulse.
+func yields(at: Vector3, n: Vector3) -> float:
+	var arm: Vector3 = (at - global_position).cross(n)
+	if not on_foot and runner.is_empty():
+		var local: Vector3 = global_basis.transposed() * arm
+		return 1.0 / DriveProfile.MASS + local.dot(local / DriveProfile.INERTIA)
+	return (1.0 + arm.length_squared() * float(runner.get("turn", 0.01))) / body_mass()
+
+
+# A car takes only a share, the smaller the further its box reaches (0x444A00):
+# it meets a wall softly, within a few steps.
+func take_impulse(impulse: Vector3, at: Vector3, whole: bool = false) -> void:
+	if not on_foot and runner.is_empty():
+		if not whole:
+			impulse *= impact_share
+		angular_momentum += (at - global_position).cross(impulse)
+	velocity += impulse / body_mass()
+
+
+# The box of a car is the hull of its chassis and the bricks it still has, cut
+# off at BOX_LOW and BOX_HIGH (0x4452F0, 0x506E60). Wheels do not count.
+func fit_box(bricks: Array[AABB]) -> void:
+	if bricks.is_empty():
+		return
+	var low: Vector3 = Vector3.INF
+	var high: Vector3 = -Vector3.INF
+	for brick: AABB in bricks:
+		low = low.min(brick.position)
+		high = high.max(brick.end)
+	low = low.max(BOX_LOW)
+	high = high.min(BOX_HIGH).max(low + Vector3.ONE * 0.1)
+	impact_share = clampf(1.0 / low.abs().max(high.abs()).length(), 0.2, 1.0) # 0x445560
+	_car_shape.size = high - low
+	_car_at = (high + low) * 0.5
+	if _motion_collision.shape == _car_shape:
+		_motion_collision.position = _car_at
 
 
 func _driver_pace(frames: float) -> float:
@@ -588,6 +653,10 @@ func _raise_shield(impact: float) -> void:
 		shield_left = MSHIELD_SECONDS
 
 
+func body_mass() -> float:
+	return DriveProfile.MASS if not on_foot and runner.is_empty() else float(runner.get("mass", WALKER_MASS))
+
+
 func _collision_response(requested: Vector3, delta: float) -> void:
 	shake_left = maxf(shake_left - delta, 0.0)
 	shield_left = maxf(shield_left - delta, 0.0)
@@ -611,18 +680,20 @@ func _collision_response(requested: Vector3, delta: float) -> void:
 			continue # ground contact carries the car, it is no impact
 		var other: Object = c.get_collider()
 		var car: bool = other != null and other.has_method(&"_register_hit")
-		if car and other.on_foot:
-			continue # [A] a runner is no impact
-		var impact: float = (requested - other.velocity).length() * 0.5 if car else maxf(-requested.dot(normal), 0.0)
+		var movable: bool = _movable(other)
+		# Against what moves the whole speed counts, by the share of its mass (0x444A9B).
+		var weight: float = 0.0 if not movable else other.mass if other is RigidBody3D else other.body_mass()
+		var impact: float = (requested - velocity_of(other, c.get_position())).length() * weight / (weight + body_mass()) if movable else maxf(-requested.dot(normal), 0.0)
 		last_impact = maxf(last_impact, impact)
-		var strength: float = DriveProfile.shake_strength(impact, car)
+		var strength: float = DriveProfile.shake_strength(impact, movable)
 		_register_hit(strength, normal)
 		if car or other is RigidBody3D:
 			_raise_shield(impact)
 		if car:
 			touched.append(other)
-			other._register_hit(strength, -normal)
-			other._raise_shield(impact)
+			var theirs: float = impact * body_mass() / weight if movable else 0.0
+			other._register_hit(DriveProfile.shake_strength(theirs, true), -normal)
+			other._raise_shield(theirs)
 
 
 func _number(value: Variant) -> bool:
@@ -713,13 +784,12 @@ func apply_source_type1_directional_motion(source_strength: float, source_direct
 # Original four-wheel car (own notes sections 4-9): a rigid
 # body on four sprung wheels, driven only by tyre forces, with full rotation.
 # Values and formulas are source-backed (DriveProfile). [assumption] a wheel
-# finds the ground with a ray along the car's down axis, and wall hits only
-# take away velocity.
-# shortcut: two cars push each other without turning, use the contact point as for walls if it is missed.
+# finds the ground with a ray along the car's down axis.
 const VEHICLE_GROUP: StringName = &"lr2_four_wheel_cars"
-# [assumption] height of the chassis box above the wheel centres: clear of the
-# road even with the springs fully in.
-const CHASSIS_BOTTOM: float = 0.15
+const CHASSIS_BOTTOM: float = 0.15 # of the box without a car model
+const BOX_LOW := Vector3(-2.0, 0.0, -2.0) # 0x4452FE
+const BOX_HIGH := Vector3(2.0, 3.0, 2.0)
+const RESTING_SPEED: float = 0.15 # 0x4E6D0F
 const PRIORITY_META: StringName = &"lr2_surface_priority" # set by worlds/world_scenery.gd
 const FRICTION_META: StringName = &"lr2_friction" # number, or a Callable(position) for the terrain; missing = 1.0
 const MOTION_META: StringName = &"lr2_motion" # movement of this tick, set by worlds/world_mobiles.gd
@@ -799,7 +869,7 @@ func feel_ground() -> void:
 # Speed of a touched object at a point, zero for the fixed world.
 func velocity_of(other: Object, at: Vector3) -> Vector3:
 	if other is CharacterBody3D:
-		return other.velocity
+		return other.velocity + (other.angular_velocity().cross(at - other.global_position) if other.has_method(&"angular_velocity") else Vector3.ZERO)
 	if other is RigidBody3D:
 		return other.linear_velocity + other.angular_velocity.cross(at - other.global_position)
 	if other != null and other.has_meta(MOTION_META):
@@ -904,31 +974,20 @@ func _advance_four_wheels(stage: Dictionary, delta: float) -> Dictionary:
 
 
 # Godot's floating slide keeps the velocity, so what runs into a contact is taken
-# out here as an impulse at the contact point (rigid body, no bounce): a car
-# standing on its nose tips over. Two cars (equal mass) share it without turning,
-# a loose object takes its part by its own mass.
+# out here. Two cars that report each other in the same tick meet once.
+# shortcut: a body rubs along walls without friction (0.05 in the original, 0x56D514), add it if cars slide too far on their roofs.
 func _stop_at_contacts() -> void:
 	for i: int in range(get_slide_collision_count()):
 		var c: KinematicCollision3D = get_slide_collision(i)
-		var n: Vector3 = c.get_normal()
 		var other: Object = c.get_collider()
-		if other is CharacterBody3D and other.is_in_group(VEHICLE_GROUP) and not other.is_race_frozen():
-			var closing: float = minf((velocity - other.velocity).dot(n), 0.0)
-			velocity -= n * closing * 0.5
-			other.velocity += n * closing * 0.5
-			continue
+		if other is CharacterBody3D and _movable(other):
+			if _met.get(other) == Engine.get_physics_frames():
+				continue
+			other._met[self] = Engine.get_physics_frames()
 		var at := Vector3.ZERO
 		for k: int in range(c.get_collision_count()):
 			at += c.get_position(k) / c.get_collision_count()
-		var lever: Vector3 = (at - global_position).cross(n)
-		var closing_speed: float = (velocity - velocity_of(other, at)).dot(n) + angular_velocity().dot(lever)
-		if closing_speed >= 0.0:
-			continue
-		var local: Vector3 = global_basis.transposed() * lever
-		var inverse_mass: float = 1.0 / DriveProfile.MASS + local.dot(local / DriveProfile.INERTIA)
-		var impulse: float = _knock(other, at, n, closing_speed, inverse_mass) if other is RigidBody3D else -closing_speed / inverse_mass
-		velocity += n * impulse / DriveProfile.MASS
-		angular_momentum += lever * impulse
+		_meet(other, at, c.get_normal())
 
 
 # Wall driving (FUN_0044CBE0 / FUN_00442F20): full wall gravity on the surface

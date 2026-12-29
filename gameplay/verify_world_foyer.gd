@@ -72,7 +72,7 @@ func _check_world(world: String) -> void:
 	check(eye.y > 0.0 and eye.length() > 3.0, "%s foyer: the camera stands behind and over the car: %s" % [world, eye])
 	check(fell < 6.0, "%s foyer: car stays on the foyer floor (dropped %.1f)" % [world, fell])
 	print("FOYER %s gates=%s scenery=%d arrival=%s dropped=%.2f on_floor=%s" % [world,
-		str(node.gates.map(func(g): return "%s->T%d(%.0f)" % [g.via, g.track, g.distance])), node.scenery_placed,
+		str(node.gates.map(func(g): return "%s->T%d(%.0f)" % [g.name, g.track, g.radius])), node.scenery_placed,
 		str(node.start_poses[0].origin.round()), fell, str(v.is_on_floor())])
 	# Drive into the Track 2 gate: teleport next to it and let _after_tick fire.
 	var gate2: Dictionary = {}
@@ -83,7 +83,7 @@ func _check_world(world: String) -> void:
 	await physics_frame
 	check(int(node.launched.get("track", -1)) == 2 and node.launched.get("scene") == RACE, "%s: gate 2 launches Track 2" % world)
 	var cfg: Dictionary = root.get_meta(META, {}) if root.has_meta(META) else {}
-	check(cfg.get("world") == world and int(cfg.get("track", 0)) == 2 and cfg.get("foyer") == true and int(cfg.get("laps", 0)) == {"arctic": 3, "dino": 2, "mars": 3, "carcraze": 4}[world] and int(cfg.get("ai", 0)) == 3, "%s: race config with the original laps plus foyer flag" % world)
+	check(cfg.get("world") == world and int(cfg.get("track", 0)) == 2 and cfg.get("foyer") == true and int(cfg.get("laps", 0)) == {"arctic": 3, "dino": 2, "mars": 3, "carcraze": 4}[world] and int(cfg.get("ai", 0)) == 7, "%s: race config with the original laps plus foyer flag" % world)
 	node.queue_free()
 	await process_frame
 	# Way back after the race.
@@ -103,6 +103,6 @@ func _check_world(world: String) -> void:
 		for gate: Dictionary in again.gates:
 			if int(gate.track) == 2: g2 = gate.position
 		var d: float = Vector2(again.start_poses[0].origin.x - g2.x, again.start_poses[0].origin.z - g2.z).length()
-		check(d > 10.0 and d < 20.0, "%s: back in front of gate 2 (%.1f)" % [world, d])
+		check(d > 10.0 and d < 35.0, "%s: back in front of gate 2 (%.1f)" % [world, d])
 	again.queue_free()
 	await process_frame

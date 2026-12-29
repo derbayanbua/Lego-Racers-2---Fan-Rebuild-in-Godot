@@ -28,8 +28,15 @@ const WORLD_CARS := [
 	["XALAX1", "XALAX2", "XALAX3", "XALAX4", "XALAX5", "XALAX6"]]
 # Adventure laps per world and track.
 const LAPS := [[2, 3, 3, 3], [2, 3, 3, 3, 2], [3, 2, 2, 2, 2], [3, 3, 3, 3, 3], [3, 4, 3, 4, 3]]
-# The original starts 4, 6 or 8 cars by its detail level. [A] its smallest grid.
-const CARS: int = 4
+
+
+# 4, 6 or 8 cars by the detail level (0x428BF0); the bonus games and the demo
+# always have FULL (0x428650).
+const FULL: int = 8
+
+
+static func cars() -> int:
+	return [4, 6, FULL, FULL][preload("res://shared/graphics_settings.gd").current().quality]
 
 
 # {look, text, car}
@@ -45,7 +52,7 @@ static func of(world: int, track: int, slot: int, adventure: bool) -> Dictionary
 
 # Sandy Bay's challenges and the boss races are duels.
 static func opponents(world: int, track: int, humans: int, adventure: bool) -> int:
-	return 1 if adventure and (world == 0 or track == 5) else CARS - humans
+	return 1 if adventure and (world == 0 or track == 5) else cars() - humans
 
 
 static func laps(world: int, track: int) -> int:

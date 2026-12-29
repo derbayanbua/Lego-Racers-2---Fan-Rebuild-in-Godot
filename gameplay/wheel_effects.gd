@@ -470,6 +470,20 @@ static func body_size(node: Node3D) -> Vector3:
 	return extent(node).size
 
 
+# Farthest point of a model from its origin.
+static func reach(node: Node3D) -> float:
+	var far: float = 0.0
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var at: Transform3D = mesh.transform
+		var up: Node = mesh.get_parent()
+		while up != node and mesh != node:
+			at = up.transform * at
+			up = up.get_parent()
+		for point: Vector3 in mesh.mesh.get_faces() if mesh.mesh != null else PackedVector3Array():
+			far = maxf(far, (at * point).length_squared())
+	return sqrt(far)
+
+
 static func extent(node: Node3D) -> AABB:
 	var box := AABB()
 	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):

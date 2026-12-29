@@ -152,7 +152,7 @@ func _add_loose(model: Node3D, solid: Array, home: Transform3D, numbers: PackedB
 	body.max_contacts_reported = 4
 	body.body_entered.connect(_wake)
 	add_child(body)
-	loose.append({"body": body, "home": home})
+	loose.append({"body": body, "home": home, "size": preload("res://gameplay/wheel_effects.gd").reach(model)})
 	return body
 
 

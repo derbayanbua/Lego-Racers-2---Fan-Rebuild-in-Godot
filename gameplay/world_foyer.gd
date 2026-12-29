@@ -4,25 +4,21 @@
 # Rennen. Fahr einfach hindurch ...").
 #
 # Data (world-objects-v1/<world>):
-#  - cFoyerStartPos "foyer_carpos" = where the car stands on arrival;
-#  - cFoyerHotSpot = the gates (position at record +52, base52 layout);
-#  - the gate -> track binding: [assumption] each hotspot belongs to the
-#    nearest named foyer place ("Track N return" (Dino), "Track N" (Mars),
-#    "TN" (Arctic), "tN" (Car Craze); boss -> Track 5; sandy* -> way back to
-#    Sandy Bay). The original binding is in code/scripts not yet traced;
-#    the hotspot numbering (cFoyerHotSpotN) agrees with it on Dino and Mars.
+#  - cFoyerHotSpot (0x43C280) = the gates: position at record +52, radius +64,
+#    kind +68 (0..4 = track 1..5, 8 = way back to Sandy Bay, 0x43A480);
+#  - cFoyerStartPos (0x43A200): number at +80 = where the car stands, 0..4 after
+#    track 1..5, 5 and 6 after a bonus game, 8 else (0x43A440);
 #  - scenery as in the races, but WITH original COLD collision within
 #    FOYER_RADIUS, because the foyers stand on buildings above the terrain.
 # Rebuild: gate look (translucent ring + track name), arrival offset of a
-# second player, trigger radius.
+# second player.
 extends "res://gameplay/world_track_race.gd"
 
 const Assets = preload("res://ui/original_menu_assets.gd")
 const SANDY_HUB: String = "res://ui/sandy_adventure_hub.tscn"
 const FOYER_RADIUS: float = 140.0
-const GATE_RADIUS: float = 8.0 # [assumption] trigger distance to the hotspot
 
-var gates: Array = [] # {name, position, track (0 = Sandy), via}
+var gates: Array = [] # {name, position, radius, track (0 = Sandy)}
 var launched: Dictionary = {}
 
 
@@ -59,17 +55,17 @@ func _build_track() -> Dictionary:
 	var objects: Dictionary = _load_world_objects()
 	if not objects.get("ok", false):
 		return objects
-	var arrival: Dictionary = _foyer_place(objects.data, "foyer_carpos")
-	if arrival.is_empty():
-		return {"ok": false, "error": "foyer_carpos fehlt"}
-	var centre := _vec(arrival.position)
 	# Foyer layer configuration (worlds/world_layers.gd).
 	var layers = preload("res://worlds/world_layers.gd").new()
 	explore_layers = layers if layers.load_world(world_id, "Foyer").get("ok", false) else null
 	WorldScenery.layer_filter = explore_layers
+	var arrival: Dictionary = _start_place(objects.data, int(_race_config.get("return_track", -1)))
+	if arrival.is_empty():
+		return {"ok": false, "error": "Startplatz im Foyer fehlt"}
+	var centre := _vec(arrival.position)
 	var scenery: Dictionary = WorldScenery.build(region, objects.data, "", centre, FOYER_RADIUS, _spinner_records())
 	scenery_placed = int(scenery.get("placed", 0))
-	var found: Dictionary = _read_gates(objects.data)
+	var found: Dictionary = _read_gates()
 	if not found.get("ok", false):
 		return found
 	# The tracker needs a checkpoint group; the foyer uses Track 1's, never
@@ -78,7 +74,7 @@ func _build_track() -> Dictionary:
 	if not loaded.get("ok", false):
 		return {"ok": false, "error": "Tore: %s" % str(loaded.get("error", ""))}
 	group = loaded.group
-	_build_arrival(objects.data, arrival)
+	_build_arrival(arrival)
 	_draw_foyer_gates()
 	_add_sun()
 	var gravity: Dictionary = SourceGravity.new().load_gravity()
@@ -98,82 +94,54 @@ func _build_track() -> Dictionary:
 		"terrain_vertices": int(terrain.get("vertices", 0)), "original": true}
 
 
-func _foyer_place(data: Dictionary, name: String) -> Dictionary:
-	for entry: Dictionary in data.get("foyer_positions", []):
-		if str(entry.get("name", "")) == name:
-			return entry
+# The place with the number of the way the player comes from (0x43A480 state 0).
+func _start_place(data: Dictionary, back_from: int) -> Dictionary:
+	var number: int = back_from - 1 if back_from >= 1 and back_from <= 7 else 8
+	for record: Dictionary in _records("cFoyerStartPos", 84):
+		if record.payload.decode_s32(80) == number:
+			for entry: Dictionary in data.get("foyer_positions", []):
+				if str(entry.get("name", "")) == str(record.name):
+					return entry
 	return {}
+
+
+# {name, payload} of one class, in the layers of the foyer.
+func _records(cls: String, size: int) -> Array:
+	var resolved: Dictionary = WorldCache.resolve_world_objects_bundle_for(str(world_info.objects))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(str(resolved.get("root", "")) + "records.json"))
+	var found: Array = []
+	for record: Dictionary in data.records if data is Dictionary else []:
+		if str(record.get("class", "")) != cls or explore_layers != null and not explore_layers.active(record):
+			continue
+		var payload: PackedByteArray = Marshalls.base64_to_raw(str(record.get("payload_base64", "")))
+		if payload.size() >= size:
+			found.append({"name": str(record.name), "payload": payload})
+	return found
 
 
 static func _vec(a: Array) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2]))
 
 
-# Track number a named foyer place stands for, -1 = none, 0 = Sandy Bay.
-static func place_track(name: String) -> int:
-	var n: String = name.strip_edges().to_lower()
-	if n.begins_with("sandy"):
-		return 0 if not n.contains("_") else -1
-	if n.begins_with("boss"):
-		return 5
-	for prefix: String in ["track ", "t"]:
-		if n.begins_with(prefix):
-			var rest: String = n.substr(prefix.length()).trim_suffix(" return")
-			if rest.is_valid_int() and int(rest) >= 1 and int(rest) <= 5:
-				return int(rest)
-	return -1
-
-
-func _read_gates(data: Dictionary) -> Dictionary:
-	var resolved: Dictionary = WorldCache.resolve_world_objects_bundle_for(str(world_info.objects))
-	var records = JSON.parse_string(FileAccess.get_file_as_string(resolved.root + "records.json"))
-	if not records is Dictionary:
-		return {"ok": false, "error": "records.json fehlt"}
-	var places: Array = []
-	for entry: Dictionary in data.get("foyer_positions", []):
-		var t: int = place_track(str(entry.get("name", "")))
-		if t >= 0:
-			places.append({"name": str(entry.name), "track": t, "position": _vec(entry.position)})
+func _read_gates() -> Dictionary:
 	gates.clear()
-	for record: Dictionary in records.records:
-		if str(record.get("class", "")) != "cFoyerHotSpot":
-			continue
-		var b: PackedByteArray = Marshalls.base64_to_raw(str(record.get("payload_base64", "")))
-		if b.size() < 64:
-			continue
-		# Raw left-handed record position -> Godot axes (z -> -z).
-		var p := Vector3(b.decode_float(52), b.decode_float(56), -b.decode_float(60))
-		var best: Dictionary = {}
-		var best_d: float = INF
-		for place: Dictionary in places:
-			var d: float = Vector2(p.x - place.position.x, p.z - place.position.z).length()
-			if d < best_d:
-				best_d = d
-				best = place
-		if best.is_empty() or best_d > 40.0:
-			continue
-		gates.append({"name": str(record.name), "position": p, "track": int(best.track), "via": best.name, "distance": best_d})
-	var tracks: Dictionary = {}
-	for gate: Dictionary in gates:
-		tracks[gate.track] = true
+	for record: Dictionary in _records("cFoyerHotSpot", 72):
+		var b: PackedByteArray = record.payload
+		var kind: int = b.decode_s32(68)
+		if kind >= 0 and kind <= 4 or kind == 8:
+			# Raw left-handed record position -> Godot axes (z -> -z).
+			gates.append({"name": record.name, "position": Vector3(b.decode_float(52), b.decode_float(56), -b.decode_float(60)),
+				"radius": b.decode_float(64), "track": 0 if kind == 8 else kind + 1})
 	for t: int in [1, 2, 3, 4]:
-		if not tracks.has(t):
+		if not gates.any(func(gate): return gate.track == t):
 			return {"ok": false, "error": "Foyer-Tor fuer Track %d nicht gefunden" % t}
 	return {"ok": true, "error": ""}
 
 
-# Arrival: foyer_carpos, or in front of the gate of the race just driven.
-func _build_arrival(data: Dictionary, arrival: Dictionary) -> void:
+func _build_arrival(arrival: Dictionary) -> void:
 	var origin := _vec(arrival.position)
 	var f: Array = arrival.forward
 	var forward := Vector3(float(f[0]), 0.0, float(f[2])).normalized()
-	var back_from: int = int(_race_config.get("return_track", -1))
-	for gate: Dictionary in gates:
-		if int(gate.track) == back_from:
-			# [assumption] stand 12 units from the gate, facing away from it.
-			var away: Vector3 = Vector3(origin.x - gate.position.x, 0.0, origin.z - gate.position.z).normalized()
-			origin = Vector3(gate.position.x, origin.y, gate.position.z) + away * 14.0
-			forward = away
 	start_poses.clear()
 	var right := forward.cross(Vector3.UP).normalized()
 	for slot: int in range(GRID_SLOTS):
@@ -186,8 +154,8 @@ func _draw_foyer_gates() -> void:
 	for gate: Dictionary in gates:
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = GATE_RADIUS - 1.0
-		torus.outer_radius = GATE_RADIUS
+		torus.inner_radius = gate.radius - 1.0
+		torus.outer_radius = gate.radius
 		ring.mesh = torus
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(0.2, 0.8, 1.0, 0.55) if int(gate.track) > 0 else Color(1.0, 0.85, 0.2, 0.55)
@@ -202,7 +170,7 @@ func _draw_foyer_gates() -> void:
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.font_size = 96
 		label.outline_size = 16
-		label.position = gate.position + Vector3(0, GATE_RADIUS + 2.0, 0)
+		label.position = gate.position + Vector3(0, gate.radius + 2.0, 0)
 		add_child(label)
 
 
@@ -227,7 +195,7 @@ func _after_tick(_delta: float) -> void:
 	for index: int in _human_indices():
 		var pos: Vector3 = players[index].vehicle.global_position
 		for gate: Dictionary in gates:
-			if pos.distance_to(gate.position) < GATE_RADIUS + 2.0:
+			if pos.distance_to(gate.position) < gate.radius:
 				enter_gate(int(gate.track))
 				return
 	talk.tick(_delta)

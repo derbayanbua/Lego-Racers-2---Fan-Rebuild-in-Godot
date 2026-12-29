@@ -51,7 +51,7 @@ Unter **Optionen → Spielversion** wählst du, wie du spielen willst:
 | Fahrphysik, Waffen, Gegner, Strecken, Abenteuer | wie im Original | wie im Original |
 | Grafik | Beleuchtung und Oberflächen wie 2001 | echte Sonne mit Schatten, glänzende Steine, Wasser mit Spiegelung, Dunst, Leuchten |
 | Eigene Autos | bis 35 Steine, nur Aussehen | bis 60 Steine; Gewicht und Teile verändern das Fahrverhalten |
-| Splitscreen | 2 Computergegner | 0 bis 6 Computergegner, eigene Zusatzstrecke |
+| Splitscreen | Autos auffüllen wie im Original (4 bis 8) | 0 bis 6 Computergegner, eigene Zusatzstrecke |
 | Realistische Antriebe | – | wahlweise |
 
 ## Umfang
@@ -155,7 +155,7 @@ Under **Options → Spielversion** (game version) you choose how to play:
 | Car physics, weapons, opponents, tracks, adventure | as in the original | as in the original |
 | Graphics | lighting and surfaces as in 2001 | real sun with shadows, glossy bricks, reflecting water, haze, glow |
 | Own cars | up to 35 bricks, looks only | up to 60 bricks; weight and parts change the handling |
-| Splitscreen | 2 computer opponents | 0 to 6 computer opponents, an extra track |
+| Splitscreen | filled up with cars as in the original (4 to 8) | 0 to 6 computer opponents, an extra track |
 | Realistic drivetrains | – | optional |
 
 ## What is in it

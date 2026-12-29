@@ -106,7 +106,7 @@ func _run() -> void:
 		menu.confirm()
 		check(menu.screen == "laps" and menu.selected == laps - 1, "track %d opens the laps menu on %d laps" % [track, laps])
 		menu.confirm()
-		check(menu.screen == "opponents" and menu.selected == (2 if track == 1 else [0, 6, 3][track - 2]), "track %d asks for the computer opponents, the cursor on the last choice" % track)
+		check(menu.screen == "opponents" and menu.selected == (6 if track == 1 else [0, 6, 3][track - 2]), "track %d asks for the computer opponents, the cursor on the last choice" % track)
 		menu.back()
 		check(menu.screen == "laps", "back leads to the laps")
 		menu.confirm()
@@ -122,7 +122,7 @@ func _run() -> void:
 	menu.selected = 1
 	menu.confirm()
 	var classic: Dictionary = menu.confirm()
-	check(menu.screen == "track" and classic.get("config", {}).get("ai") == 2, "Classic starts with the four cars of the original")
+	check(menu.screen == "track" and classic.get("config", {}).get("ai") == 6, "Classic starts with the eight cars of the original")
 	menu.GraphicsSettings._cached = {}
 	check(menu.assets.texture(menu.LoadingScreen.quarters("sandy")[1]) != null, "Sandy loading screen MIP loads")
 

@@ -13,7 +13,7 @@
 #  - a brick stands still; six shards circle it, 1.3 out and 1.5 up, tilted by
 #    30 degrees, 40 turns a minute, bobbing 0.2 at 4 pi/s, 4 rad apart
 #    (0043B550, 0043B980, 0043BCE0).
-# Rebuild assumption [A]: boxes for the contact shapes.
+# The contact boxes are the COLD boxes of the models.
 extends Node3D
 
 const WorldCache = preload("res://assets/world_cache_root.gd")
@@ -25,7 +25,7 @@ const WeaponManager = preload("res://gameplay/weapons/weapon_manager.gd")
 const SHARD_MODEL: String = "models/GAME_DATA/COMMON/MODELS/PICKUPS/GBSHARD_0%d.gltf"
 const BRICK_HALF := Vector3(0.84, 0.6, 0.84)
 const VORTEX_HALF := Vector3(3.2, 1.92, 3.2)
-const NOTE_SECONDS: float = 4.0 # [A]
+const NOTE_SECONDS: float = 4.0 # line of this rebuild, "Classic" goes without
 
 var bricks: Array = [] # {n, position, node}
 var vortices: Array = [] # {place, position}
@@ -102,6 +102,8 @@ func _take(brick: Dictionary) -> void:
 	progress.load_file()
 	progress.add_bonus_item(world, brick.n)
 	progress.save()
+	if not preload("res://shared/graphics_settings.gd").improved():
+		return
 	note = "Goldener Stein!  %d / 3" % range(3).filter(func(n): return progress.has_bonus_item(world, n)).size()
 	_note_left = NOTE_SECONDS
 

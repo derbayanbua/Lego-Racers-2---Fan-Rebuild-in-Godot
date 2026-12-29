@@ -65,8 +65,32 @@ func _aim(race) -> void:
 	player.ai._aim_at_pickup(car, car.global_position)
 	_check(player.ai.lane_target > right, "each side has its lane: %.2f %.2f" % [right, player.ai.lane_target])
 	_react(player.ai, car)
+	_crash(car, race.players[0].vehicle)
 	race.weapons.give(1, 3)
 	_check(race.weapons.pickups_for(1).is_empty() and race.weapons.pickups_for(0).size() > 10, "only without a weapon")
+
+
+# Two cars meet: what one gives the other takes, half of the speed each; the box
+# is cut off at 2 to every side and shrinks the push (0x444A00, 0x4452F0).
+func _crash(car, other) -> void:
+	var kept: Array = [car.velocity, other.velocity, car.angular_momentum, other.angular_momentum, car.global_position, other.global_position]
+	for body in [car, other]:
+		body.fit_box([AABB(Vector3(-1, 0, -3), Vector3(2, 1, 6))] as Array[AABB])
+	_check(car._car_shape.size == Vector3(2, 1, 4) and is_equal_approx(car.impact_share, 1.0 / sqrt(6.0)), "box of a long car %s %.2f" % [car._car_shape.size, car.impact_share])
+	other.global_position = car.global_position + Vector3(0, 0, 4)
+	var middle: Vector3 = car.global_position + Vector3(0, 0, 2)
+	car.velocity = Vector3(0, 0, 20)
+	other.velocity = Vector3.ZERO
+	car.angular_momentum = Vector3.ZERO
+	other.angular_momentum = Vector3.ZERO
+	car._meet(other, middle, Vector3(0, 0, -1))
+	_check((car.velocity + other.velocity).is_equal_approx(Vector3(0, 0, 20)) and is_equal_approx(other.velocity.z, 10.0 / sqrt(6.0)), "a bump hands on speed: %s %s" % [car.velocity, other.velocity])
+	car.velocity = kept[0]
+	other.velocity = kept[1]
+	car.angular_momentum = kept[2]
+	other.angular_momentum = kept[3]
+	car.global_position = kept[4]
+	other.global_position = kept[5]
 
 
 # Overtaking, steering away and the turbo (FUN_00457dd0, FUN_00457ab0, FUN_00458be0).
@@ -74,6 +98,8 @@ func _react(ai, car: Node3D) -> void:
 	var at: Vector3 = car.global_position
 	var ahead: Vector3 = -car.global_basis.z
 	var kept: Vector3 = car.velocity
+	_check(car.model_radius > 1.6 and car.model_radius < 4.2, "size of the chassis: %.2f" % car.model_radius)
+	car.model_radius = 2.0
 	ai.pickups = []
 	ai.wanted = Vector3.INF
 	ai.gate = {}
@@ -86,6 +112,7 @@ func _react(ai, car: Node3D) -> void:
 		ai._avoid_left = 0.0
 		ai.other_cars = [at + ahead * distance + car.global_basis.x * side]
 		ai.other_velocities = [ahead * speed]
+		ai.other_sizes = [2.0]
 		ai._react(car, at, 30.0, ahead)
 	meet.call(5.5, 25.0, 0.0)
 	_check(is_equal_approx(absf(ai.lane_target), 0.3) and not ai.nemesis_free and ai._avoid_left <= 0.0, "a slower car: changes side")
@@ -138,7 +165,7 @@ func run() -> void:
 	_check(Rivals.of(0, 1, 1, false) == {"look": "CASSIOPEIA", "text": "NPC_NM_CASS", "car": "BEACH BUGGY"}, "first opponent on Sandy Bay")
 	_check(Rivals.of(0, 3, 1, true) == {"look": "FIREMAN", "text": "NPC_NM_FIRE", "car": "FIRE TRUCK"}, "fireman's challenge")
 	_check(Rivals.of(2, 5, 1, true).car == "BUGATTI" and Rivals.of(4, 5, 1, true).look == "ROCKET RACER", "driving bosses")
-	_check(Rivals.opponents(0, 2, 1, true) == 1 and Rivals.opponents(3, 5, 1, true) == 1 and Rivals.opponents(3, 2, 1, true) == 3 and Rivals.laps(4, 4) == 4, "duels and laps")
+	_check(Rivals.opponents(0, 2, 1, true) == 1 and Rivals.opponents(3, 5, 1, true) == 1 and Rivals.opponents(3, 2, 1, true) == 7 and Rivals.laps(4, 4) == 4, "duels and laps")
 	for look: String in looks:
 		_check(look in ["SPARKY", "bluemech"] or not texts.text(looks[look]).is_empty(), "name of " + look)
 	for car_name: String in cars:

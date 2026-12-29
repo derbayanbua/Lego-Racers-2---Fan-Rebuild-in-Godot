@@ -52,6 +52,7 @@ var _safe_left: float = 0.0
 const MAX_SKIP: int = 40 # line points of 3 units
 # Positions and velocities of the other cars, set by the race each tick.
 var other_cars: Array = []
+var other_sizes: Array = [] # their model_radius
 var other_velocities: Array = []
 # Reactions (FUN_004577b0, own notes section 5, VERIFIED): once in 25 thinks,
 # pickups first, then the gate, the cars, flying weapons and loose objects.
@@ -87,7 +88,6 @@ var wanted: Vector3 = Vector3.INF
 # along the drive. A driver whose way misses its middle by 0.8 of both half
 # sizes goes back to the middle of the road and does not overtake.
 const GATE_SQUARED: float = 1050.0
-const CAR_SIZE: float = 2.0 # [A]
 var gate: Dictionary = {}
 var nemesis_free: bool = false # +0x308: gate missed or a car right ahead
 # Driver character (FUN_00455d80, table 0x5320bc + index x 0x14, own notes
@@ -410,7 +410,7 @@ func _react(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: 
 	_aim_at_pickup(vehicle, position)
 	if wanted != Vector3.INF:
 		return
-	nemesis_free = _misses_gate(position, _flat(-vehicle.global_basis.z).normalized(), vehicle.velocity)
+	nemesis_free = _misses_gate(vehicle, position)
 	if nemesis_free:
 		lane_target = 0.0
 		return
@@ -420,7 +420,7 @@ func _react(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: 
 	for i: int in cars:
 		if absf(lane_target - lane) > 0.05:
 			break
-		if _miss(other_cars[i] - position, vehicle.velocity) >= 1.0:
+		if _miss(vehicle, other_cars[i] - position, other_sizes[i]) >= 1.0:
 			lane_target = 0.0
 			continue
 		if _rng.randf() < character_a:
@@ -428,7 +428,7 @@ func _react(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: 
 		var distance: float = other_cars[i].distance_to(position)
 		var closing: float = speed - vehicle.velocity.normalized().dot(other_velocities[i])
 		if closing > 26.0 and distance < 20.0 or closing > 10.0 and distance < 5.0:
-			if _avoid(vehicle, position, speed, heading, other_cars[i]):
+			if _avoid(vehicle, position, speed, heading, other_cars[i], other_sizes[i]):
 				nemesis_free = true
 				return
 		elif closing > 0.0 and closing < 10.0 and distance < 6.0:
@@ -436,23 +436,25 @@ func _react(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: 
 	for weapon: bool in [true, false]:
 		for thing: Dictionary in obstacles:
 			if thing.weapon == weapon and thing.position.distance_to(position) < SCAN_RADIUS and (not weapon or _rng.randf() < character_e) \
-					and _avoid(vehicle, position, speed, heading, thing.position):
+					and _avoid(vehicle, position, speed, heading, thing.position, thing.size):
 				return
 
 
-# How far the way passes an object, as a share of both half sizes (FUN_004b7250);
-# from 1 on it misses, also when the object lies behind.
-func _miss(way: Vector3, velocity: Vector3) -> float:
+# How far the way passes an object, as a share of half of both sizes (FUN_004b7250);
+# from 1 on it misses, also when the object lies behind. The size of a model is
+# the distance of its farthest point from its origin (0x4A30E0).
+func _miss(vehicle: CharacterBody3D, way: Vector3, size: float) -> float:
+	var velocity: Vector3 = vehicle.velocity
 	if velocity.length() < 1.0 or way.dot(velocity) < 0.0:
 		return INF
-	return way.cross(velocity.normalized()).length() / CAR_SIZE
+	return way.cross(velocity.normalized()).length() / (0.5 * (vehicle.model_radius + size))
 
 
 # Steering away (FUN_00457ab0): from own speed 10, nearness n = 1 - miss, line
 # heading turned away by (0.5 + 0.5 n) * 50 deg; above 35: n > 0.5 gas off,
 # n > 0.8 brake.
-func _avoid(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: Vector3, at: Vector3) -> bool:
-	var near: float = 1.0 - _miss(at - position, vehicle.velocity)
+func _avoid(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: Vector3, at: Vector3, size: float) -> bool:
+	var near: float = 1.0 - _miss(vehicle, at - position, size)
 	if speed < 10.0 or near < 0.0:
 		return false
 	var side: float = 1.0 if heading.cross(vehicle.global_basis.y).dot(at - position) >= 0.0 else -1.0
@@ -485,17 +487,16 @@ func _aim_at_pickup(vehicle: CharacterBody3D, position: Vector3) -> void:
 		lane_target = clampf(side / float(p.width_a if side >= 0.0 else p.width_b), -0.9, 0.9)
 
 
-func _misses_gate(position: Vector3, fwd: Vector3, velocity: Vector3) -> bool:
+func _misses_gate(vehicle: CharacterBody3D, position: Vector3) -> bool:
 	if gate.is_empty():
 		return false
 	var way: Vector3 = gate.position - position
+	var fwd: Vector3 = _flat(-vehicle.global_basis.z).normalized()
 	var cone: float = cos(PI / 4.0)
 	if way.length_squared() > GATE_SQUARED or _flat(way).normalized().dot(fwd) < cone \
 			or absf(_flat(way).normalized().dot(_flat(gate.normal).normalized())) < cone:
 		return false
-	if velocity.length() < 1.0 or way.dot(velocity) < 0.0:
-		return true
-	return way.cross(velocity.normalized()).length() >= 0.8 * 0.5 * (float(gate.radius) + CAR_SIZE)
+	return _miss(vehicle, way, float(gate.radius)) >= 0.8
 
 
 # Pose on the centreline at `index`, facing along the loop, slightly lifted so

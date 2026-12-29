@@ -728,6 +728,7 @@ func _physics_process(delta: float) -> void:
 			player.ai_rests = false
 			if player.ai.source_rules:
 				player.ai.other_cars = players.filter(func(p): return p.index != index).map(func(p): return p.vehicle.global_position)
+				player.ai.other_sizes = players.filter(func(p): return p.index != index).map(func(p): return p.vehicle.model_radius)
 				player.ai.other_velocities = players.filter(func(p): return p.index != index).map(func(p): return p.vehicle.velocity)
 				player.ai.gate = player.race.gate_ahead() if player.race.has_method("gate_ahead") else {}
 				player.ai.pickups = weapons.pickups_for(index) if weapons != null else []
@@ -794,12 +795,13 @@ func _shown_tick(_delta: float) -> void:
 
 
 # What an opponent steers clear of besides cars: flying weapons and loose
-# objects. [A] both count as big as a car.
+# objects. A weapon has no model of its own, its size stays the 2^31 every object
+# starts with (0x4A2E66), so the way never passes it.
 func _obstacles(index: int) -> Array:
-	var found: Array = weapons.flying_for(index).map(func(at): return {"position": at, "weapon": true}) if weapons != null else []
+	var found: Array = weapons.flying_for(index).map(func(at): return {"position": at, "weapon": true, "size": 2147483648.0}) if weapons != null else []
 	var mobiles: Variant = get("mobiles")
 	if mobiles != null:
-		found.append_array(mobiles.loose.map(func(entry): return {"position": entry.body.global_position, "weapon": false}))
+		found.append_array(mobiles.loose.map(func(entry): return {"position": entry.body.global_position, "weapon": false, "size": entry.size}))
 	return found
 
 

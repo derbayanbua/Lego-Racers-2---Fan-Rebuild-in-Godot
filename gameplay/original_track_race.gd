@@ -502,10 +502,33 @@ func _add_vehicle_visual(vehicle: Node3D, color: Color) -> void:
 		var chassis: int = int(car.get_meta(&"lr2_chassis_id", -1))
 		vehicle.rebuild_tuning = Drive.apply(vehicle.rebuild_tuning, chassis)
 		vehicle.set_meta(&"lr2_drivetrain", Drive.of_chassis(chassis))
-	car.position = Vector3(0, -DriveProfile.RIDE_HEIGHT, 0) # model origin = wheel bottoms
-	vehicle.add_child(car)
+	_set_car(vehicle, car)
 	original_cars += 1
 	_seat_rival(vehicle, rival)
+
+
+# The chassis sits at the car's origin (0x44BE40 moves only the wheels).
+func _set_car(vehicle: Node3D, car: Node3D) -> void:
+	car.position.y = -car.get_child(0).position.y
+	vehicle.add_child(car)
+	_fit_box(vehicle, car.get_child(0))
+	if "model_radius" in vehicle and vehicle.runner.is_empty():
+		var parts: Array = car.get_child(0).get_children().filter(func(n): return n is Node3D and not str(n.name).begins_with("Wheel"))
+		# The chassis is the first part of an own car and the last of a prebuilt one.
+		vehicle.model_radius = preload("res://gameplay/wheel_effects.gd").reach(parts[0 if str(car.name).begins_with("CustomCar_") else -1])
+
+
+func _fit_box(vehicle: Node3D, body: Node) -> void:
+	if not vehicle.has_method(&"fit_box"):
+		return
+	var boxes: Array[AABB] = []
+	for brick: Node in body.get_children():
+		if not brick is Node3D or str(brick.name).begins_with("Wheel") or not brick.visible:
+			continue
+		if not brick.has_meta(&"lr2_box"): # kept: a returning brick is still on its way
+			brick.set_meta(&"lr2_box", brick.transform * preload("res://gameplay/wheel_effects.gd").extent(brick))
+		boxes.append(brick.get_meta(&"lr2_box"))
+	vehicle.fit_box(boxes)
 
 
 # Character of an opponent (gameplay/rivals.gd), empty for a human's car.
@@ -1542,7 +1565,10 @@ func _spin_wheels(delta: float) -> void:
 			var yaw: float = steer if i < 2 else 0.0
 			if not w.has_meta(&"lr2_rest_y"):
 				w.set_meta(&"lr2_rest_y", w.position.y)
-			w.position.y = float(w.get_meta(&"lr2_rest_y")) + DriveProfile.RIDE_HEIGHT - vehicle.wheel_lengths[i]
+			# 0x4CD580: an eighth of the way to the spring's length per step.
+			var length: float = lerpf(vehicle.wheel_lengths[i], float(w.get_meta(&"lr2_length", vehicle.wheel_lengths[i])), pow(0.875, delta * DriveProfile.SOURCE_RATE))
+			w.set_meta(&"lr2_length", length)
+			w.position.y = float(w.get_meta(&"lr2_rest_y")) + DriveProfile.WHEEL_RADIUS - length
 			w.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, spin_angle) * w.get_meta(&"lr2_side", Basis.IDENTITY)
 
 
@@ -1586,6 +1612,7 @@ func _show_bricks(loud: bool = true) -> void:
 			if loud and wheel_effects != null:
 				wheel_effects.put_back(on.back(), seconds)
 				seconds += 0.1
+		_fit_box(vehicle, body)
 
 
 func _brick_body(vehicle: Node) -> Node:

@@ -29,7 +29,7 @@ const CAR_BUILDER_SCENE_PATH: String = "res://ui/car_builder.tscn"
 const MENU_RETURN_META: StringName = &"lr2_menu_return"
 # REBUILD-ANNAHME: lap count and opponents for the arcade race are not traced
 # from the original; 3 = DEFAULT_LAPS of gameplay/original_track_race.gd.
-const ARCADE_CARS: int = preload("res://gameplay/rivals.gd").CARS
+const Rivals = preload("res://gameplay/rivals.gd")
 
 const FE: String = "GAME DATA/FRONTEND/"
 const TEX: Dictionary = {
@@ -720,7 +720,7 @@ const WORLD_NUMBERS := {"sandy": 0, "arctic": 1, "dino": 2, "mars": 3, "carcraze
 const LEAGUE_WORLD_NAMES := ["Sandy Bay", "Arctic", "Dino Island", "Mars", "Xalax"]
 var mode: String = "arcade"
 var chosen_laps: int = 3
-var chosen_opponents: int = ARCADE_CARS - 2 # with two players
+var chosen_opponents: int = Rivals.cars() - 2 # with two players
 var _laps_of: Dictionary = {} # track entry -> last choice
 var _pending_race: String = ""
 var league = null
@@ -856,7 +856,7 @@ func world_open(world: String) -> bool:
 
 
 func _opponents() -> int:
-	return ARCADE_CARS - 1 if humans < 2 else chosen_opponents if GraphicsSettings.improved() else ARCADE_CARS - 2
+	return Rivals.cars() - 1 if humans < 2 else chosen_opponents if GraphicsSettings.improved() else Rivals.cars() - 2
 
 
 func _mode_config(config: Dictionary) -> Dictionary:
@@ -1070,7 +1070,7 @@ func start_demo() -> Dictionary:
 	_idle = 0.0
 	var world: String = ["sandy", "arctic", "dino", "mars", "carcraze"][_demo_world]
 	_demo_world = (_demo_world + 1) % 5
-	var config: Dictionary = {"humans": 1, "ai": ARCADE_CARS - 1, "laps": 1, "track": 1, "demo": true}
+	var config: Dictionary = {"humans": 1, "ai": Rivals.FULL - 1, "laps": 1, "track": 1, "demo": true}
 	if world != "sandy":
 		config.world = world
 	var scene: String = ORIGINAL_RACE_SCENE_PATH if world == "sandy" else WORLD_RACE_SCENE_PATH

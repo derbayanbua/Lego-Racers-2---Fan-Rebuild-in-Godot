@@ -12,12 +12,12 @@
 # all of them; they can be picked up again where they land. Arctic's balloons
 # take weight off the car: with five it rises, after 1 s a line says so
 # (BONUS_ARC1, 0x4959B4), and after 8.5 s all fall out.
-# Rebuild assumption [A]: resting height of a fallen part.
+# A lost part flies off as a body and can be taken again after 2 s (0x496403).
 extends Node3D
 
 const WorldCache = preload("res://assets/world_cache_root.gd")
 const LH = preload("res://shared/lh_to_godot.gd")
-const PICKUP_HALF := Vector3(0.97, 0.97, 0.97) # [O] size of the model, taken by contact
+const PICKUP_HALF := Vector3(1.2, 1.2, 1.2) # COLD box of plasball.md2, taken by contact
 const END_DELAY: float = 3.0       # FUN_00497A50
 # World -> [easy, hard], each [target, seconds] (world classes 0x4985E0 Sandy,
 # 0x495680 Arctic, 0x495480 Dino, 0x498420 Mars, 0x4982C0 Xalax).
@@ -29,7 +29,7 @@ const DELIVER_SECONDS: float = 0.5
 const BALLOON_GRAVITY := [1.0, 1.0, 0.8, 0.6, 0.5, -0.2] # 0x54927C
 const BALLOON_SECONDS: float = 8.5
 const FALL_GRAVITY: float = 19.0
-const REST_HEIGHT: float = 1.2       # [A]
+const LOST_SECONDS: float = 2.0
 const SplineLink = preload("res://worlds/spline_link.gd")
 const Assets = preload("res://ui/original_menu_assets.gd")
 # Seconds left at which a warning sounds, once each (0x54934C); Arctic has none.
@@ -63,7 +63,7 @@ var _players: Dictionary = {}
 
 # Cars that guard the parts; Sandy Bay's taxi has none.
 static func guards(world_id: String) -> int:
-	return 0 if world_id == "sandy" else preload("res://gameplay/rivals.gd").CARS - 1
+	return 0 if world_id == "sandy" else preload("res://gameplay/rivals.gd").FULL - 1
 
 
 # Reads the world's bonus pickups; returns {"ok", "count"}.
@@ -175,6 +175,8 @@ func tick(delta: float, car: Node3D) -> void:
 			continue
 		if p.has("velocity"):
 			_fall(p, delta)
+		p.lost = p.get("lost", 0.0) - delta
+		if p.lost > 0.0:
 			continue
 		if p.link != null:
 			p.position = p.link.step(delta).origin
@@ -218,6 +220,7 @@ func scatter(from: Vector3) -> void:
 		p.taken = false
 		p.link = null
 		p.position = from + Vector3.UP
+		p.lost = LOST_SECONDS
 		p.velocity = Vector3(randf_range(-10.0, 10.0), 10.0, randf_range(-10.0, 10.0))
 		p.node.global_position = p.position
 		p.node.visible = true
@@ -229,13 +232,14 @@ func _fall(p: Dictionary, delta: float) -> void:
 	p.velocity.y -= FALL_GRAVITY * delta
 	var cars: Array = get_tree().get_nodes_in_group(preload("res://vehicles/reference_vehicle_body.gd").VEHICLE_GROUP).map(func(c): return c.get_rid())
 	var way: Vector3 = next - p.position
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.position, next + way.normalized() * REST_HEIGHT, 0xFFFFFFFF, Array(cars, TYPE_RID, "", null)))
-	if not hit.is_empty() and hit.normal.y <= 0.25: # a wall: drop straight down
-		p.velocity.x = 0.0
-		p.velocity.z = 0.0
-	elif not hit.is_empty():
-		next = hit.position + Vector3.UP * REST_HEIGHT
-		p.erase("velocity")
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.position, next + way.normalized() * PICKUP_HALF.y, 0xFFFFFFFF, Array(cars, TYPE_RID, "", null)))
+	if not hit.is_empty(): # restitution 0.5 on both sides, friction 0.5 on both
+		var into: float = maxf(-p.velocity.dot(hit.normal), 0.0)
+		var along: Vector3 = p.velocity + hit.normal * into
+		next = hit.position + hit.normal * PICKUP_HALF.y
+		p.velocity = along.move_toward(Vector3.ZERO, 0.25 * 1.25 * into) + hit.normal * 0.25 * into
+		if hit.normal.y > 0.25 and p.velocity.length() < 1.0:
+			p.erase("velocity")
 	elif next.y < p.home.y - 300.0: # fell out of the world
 		next = p.home
 		p.erase("velocity")
