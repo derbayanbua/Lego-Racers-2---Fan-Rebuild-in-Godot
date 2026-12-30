@@ -21,6 +21,7 @@ extends Node3D
 const LH = preload("res://shared/lh_to_godot.gd")
 const WorldLight = preload("res://shared/world_light.gd")
 const WorldLook = preload("res://shared/world_look.gd")
+const GraphicsSettings = preload("res://shared/graphics_settings.gd")
 const WorldCache = preload("res://assets/world_cache_root.gd")
 const WorldObjects = preload("res://worlds/island_world_objects.gd")
 # Placed objects that keep their own node carry their record name in this meta.
@@ -344,6 +345,35 @@ func build(records: Array, _objects: Dictionary, layers, scenery: Node3D) -> voi
 				_add_fall(b, targets)
 			"cWaterCourse":
 				_add_course(b)
+	_add_shores(scenery)
+
+
+# The improved look: every water lying flat learns how deep the ground is below it.
+func _add_shores(scenery: Node3D) -> void:
+	if not GraphicsSettings.improved() or int(GraphicsSettings.current().quality) < GraphicsSettings.QUALITY_MEDIUM:
+		return
+	var waters: Array = [sea] if sea != null else []
+	waters.append_array(sheets.map(func(s): return s.node))
+	waters.append_array(courses)
+	waters = waters.filter(func(n: MeshInstance3D) -> bool: return n.global_basis.y.normalized().y > 0.95 and (n.material_override as ShaderMaterial).shader.code.contains("land_from"))
+	var ground: PackedVector3Array = _terrain_points(scenery) if not waters.is_empty() else PackedVector3Array()
+	if ground.is_empty():
+		return
+	var heights := PackedFloat32Array()
+	heights.resize(ground.size())
+	for i: int in range(ground.size()):
+		heights[i] = ground[i].y
+	var land: ImageTexture = ImageTexture.create_from_image(Image.create_from_data(GRID, GRID, false, Image.FORMAT_RF, heights.to_byte_array()))
+	var from := Vector2(ground[0].x, ground[0].z)
+	var last: Vector3 = ground[ground.size() - 1]
+	for node: MeshInstance3D in waters:
+		var material: ShaderMaterial = node.material_override
+		material.set_shader_parameter("land", land)
+		material.set_shader_parameter("land_from", from)
+		material.set_shader_parameter("land_size", Vector2(last.x, last.z) - from)
+		if sea != null and node in courses:
+			material.set_shader_parameter("ocean", sea_level)
+		material.set_shader_parameter("shore", 1.0 if node == sea else 0.7)
 
 
 # --- pictures and light ------------------------------------------------------
@@ -389,7 +419,7 @@ func _read_lights(records: Array, layers) -> void:
 
 # Material block of sheet and river: diffuse, ambient, specular, emissive
 # (four floats each), power, transparency.
-func _surface_material(b: PackedByteArray, at: int, up: Vector3, code: String) -> ShaderMaterial:
+func _surface_material(b: PackedByteArray, at: int, up: Vector3, code: String, picture: String) -> ShaderMaterial:
 	var diffuse: Vector3 = _vector(b, at)
 	var ambient: Vector3 = _vector(b, at + 16)
 	var specular: Vector3 = _vector(b, at + 32)
@@ -406,7 +436,7 @@ func _surface_material(b: PackedByteArray, at: int, up: Vector3, code: String) -
 	gloss.resize(MAX_LIGHTS)
 	var shader := Shader.new()
 	# An opaque surface must not enter the transparent pass.
-	shader.code = code.replace("//LIGHT", LIGHT_CODE).replace("//ALPHA", "ALPHA = opacity;" if transparency >= 0.01 else "")
+	shader.code = WorldLook.water(code.replace("//LIGHT", LIGHT_CODE).replace("//ALPHA", "ALPHA = opacity;" if transparency >= 0.01 else ""), picture)
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("lit", lit.clamp(Vector3.ZERO, Vector3.ONE))
@@ -439,7 +469,7 @@ func _add_sheet(r: Dictionary, b: PackedByteArray) -> void:
 	node.mesh = _sheet_mesh(sheet.cols, sheet.rows, size)
 	var turn := Quaternion(b.decode_float(0x140), b.decode_float(0x144), b.decode_float(0x148), b.decode_float(0x14c))
 	node.transform = Transform3D(Basis(LH.quat(turn).normalized()), LH.pos(_vector(b, 0x134)))
-	var material: ShaderMaterial = _surface_material(b, 0x174, node.transform.basis.y, WorldLook.water(SHEET_CODE, _text(b, 0x34, 128)))
+	var material: ShaderMaterial = _surface_material(b, 0x174, node.transform.basis.y, SHEET_CODE, _text(b, 0x34, 128))
 	var sky: Texture2D = _picture(_text(b, 0xb4, 128))
 	var mirror: float = b.decode_float(0x1cc)
 	material.set_shader_parameter("ground", _picture(_text(b, 0x34, 128)))
@@ -737,7 +767,7 @@ func _add_course(b: PackedByteArray) -> void:
 			points.append(LH.pos(Vector3(here.x, here.y, here.z) + across * (u - 0.5)))
 			uvs.append(Vector2(u + sin(k * row) * wobble, -float(row) / float(steps)))
 			waves.append(Vector2(k, k * row))
-	var material: ShaderMaterial = _surface_material(b, 0x140, Vector3.UP, WorldLook.water(COURSE_CODE, _text(b, 0x34, 128)))
+	var material: ShaderMaterial = _surface_material(b, 0x140, Vector3.UP, COURSE_CODE, _text(b, 0x34, 128))
 	material.set_shader_parameter("ground", _picture(_text(b, 0x34, 128)))
 	material.set_shader_parameter("stream", _picture(_text(b, 0xb4, 128)))
 	material.set_shader_parameter("pace", Vector2(b.decode_float(0x198), b.decode_float(0x19c)) * 0.001 * TICKS * (1.0 if b.decode_u32(0x1b0) == 0 else -1.0))

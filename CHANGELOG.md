@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 (30.12.2026)
+
+**DE**
+- **Neues Wasser („Modified“, ab Grafikstufe Mittel):** Am Ufer ist es klar und türkis, man sieht den Grund, und nach
+  außen wird es dunkler. Am Strand rollen Wellen mit Schaum aus, auch Teiche und Flüsse haben einen Schaumrand.
+- **Feiner Schaumrand um Pfeiler und Gegenstände im Wasser** (ab Grafikstufe Hoch).
+- **Flüsse laufen ins Meer aus**, statt als farbiger Streifen darauf zu liegen, und Wellen wiederholen sich weniger sichtbar.
+
+**EN**
+- **New water ("Modified", from graphics level Medium):** it is clear and turquoise at the shore, where you can see the
+  ground, and gets darker further out. Waves with foam roll onto the beach, ponds and rivers have a rim of foam too.
+- **A fine rim of foam round pillars and objects in the water** (from graphics level High).
+- **Rivers run into the sea** instead of lying on it as a coloured strip, and waves repeat less visibly.
+
 ## 1.3.0 (30.12.2026)
 
 **DE**

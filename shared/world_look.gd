@@ -206,6 +206,73 @@ vec2 lr2_ripple(vec2 p, float t) { // slope of a few crossing waves
 void vertex() {"""
 
 
+# Depth of the water over the ground: clear and pale at the shore, dark further out,
+# with foam along the edge, rolling lines on the sea and foam round things in it.
+const SHORE_HEAD := """
+uniform sampler2D land : filter_linear, repeat_disable; // heights of the ground, 513 x 513
+uniform vec2 land_from;
+uniform vec2 land_size;
+uniform float ocean = -100000.0; // height of the sea, rivers fade into it
+uniform float shore = 0.0; // 0 = no ground below (doors, pools of models), else strength of the foam
+//BEHIND
+float lr2_dice(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+float lr2_cloud(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(lr2_dice(i), lr2_dice(i + vec2(1.0, 0.0)), f.x), mix(lr2_dice(i + vec2(0.0, 1.0)), lr2_dice(i + vec2(1.0)), f.x), f.y);
+}
+float lr2_land(vec2 g) {
+	return texture(land, (g * 512.0 + 0.5) / 513.0).r;
+}
+"""
+const SHORE_BLOCK := """
+	vec3 lr2_here = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float lr2_foam = 0.0;
+	float lr2_deep = 1.0; // 0 at the shore, 1 where the ground is out of sight
+	float lr2_apart = 1.0; // 0 where a river has reached the sea
+	float lr2_rim = 0.0; // 1 at the edge of the terrain, nothing lies below from there on
+	if (shore > 0.0) {
+		vec2 g = (lr2_here.xz - land_from) / land_size;
+		vec2 inside = min(g, 1.0 - g);
+		lr2_rim = 1.0 - smoothstep(0.0, 0.04, min(inside.x, inside.y));
+		float ground_y = lr2_land(g);
+		float depth = lr2_here.y - ground_y;
+		if (depth < -0.6) {
+			depth = 4.0; // a hole in the terrain
+		}
+		depth = max(depth, 0.0);
+		lr2_apart = max(smoothstep(0.1, 1.2, lr2_here.y - ocean), smoothstep(-0.3, 0.3, ground_y - ocean));
+		vec2 lean = vec2(lr2_land(g + vec2(2.0 / 512.0, 0.0)), lr2_land(g + vec2(0.0, 2.0 / 512.0))) - ground_y;
+		float way = depth / clamp(length(lean / (land_size / 256.0)), 0.12, 1.5); // metres to the shore
+		lr2_deep = 1.0 - exp(-0.28 * depth);
+		vec2 p = lr2_here.xz;
+		float seen = 1.0 - smoothstep(60.0, 260.0, length(VERTEX));
+		float broad = lr2_cloud(p * 0.22 + TIME * 0.05);
+		vec2 drift = p + 0.35 * vec2(lr2_cloud(p * 1.3 + TIME * 0.2), lr2_cloud(p.yx * 1.3 - TIME * 0.17));
+		vec2 net = 1.0 - abs(2.0 * vec2(lr2_cloud(drift * 1.7), lr2_cloud(drift * 4.3 + 7.0)) - 1.0);
+		float bubbles = mix(0.4, smoothstep(0.55, 0.95, net.x) * 0.65 + smoothstep(0.45, 0.95, net.y) * 0.5, seen); // threads, not patches
+		float edge = way + (broad - 0.5) * 1.2;
+		lr2_foam = 0.75 * (1.0 - smoothstep(0.0, 0.6, edge)) * (0.45 + bubbles) + 0.8 * (1.0 - smoothstep(0.3, 2.6, edge)) * bubbles;
+		if (shore > 0.9) {
+			float roll = 0.5 + 0.5 * sin(way * 0.9 + TIME * 0.8 + broad * 7.0);
+			lr2_foam += pow(roll, 9.0) * (1.0 - smoothstep(3.0, 14.0, way)) * (0.15 + bubbles) * 0.9;
+		}
+		//CONTACT
+		lr2_foam = clamp(lr2_foam * shore * 0.75, 0.0, 0.7) * (1.0 - lr2_rim);
+		c *= mix(vec3(1.0, 1.45, 1.2), vec3(0.62, 0.78, 0.92), lr2_deep);
+		c = mix(c, vec3(1.15), lr2_foam);
+	}
+"""
+const SHORE_BEHIND := "uniform sampler2D lr2_behind : hint_depth_texture, filter_nearest, repeat_disable;"
+const SHORE_CONTACT := """vec4 back = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, texture(lr2_behind, SCREEN_UV).r, 1.0);
+		vec3 thing = (INV_VIEW_MATRIX * vec4(back.xyz / back.w, 1.0)).xyz;
+		float above = thing.y - lr2_land((thing.xz - land_from) / land_size); // the ground itself does not count
+		float gap = distance(thing, lr2_here) + (broad - 0.5) * 0.8;
+		lr2_foam = max(lr2_foam, (1.0 - smoothstep(0.4, 2.2, gap)) * smoothstep(0.2, 0.6, above) * seen * (0.35 + bubbles) * 1.3);"""
+
+
 # Water shader of world_water.gd with ripples that catch sun and sky; lava glows.
 static func water(code: String, picture: String = "") -> String:
 	if not GraphicsSettings.improved():
@@ -214,8 +281,20 @@ static func water(code: String, picture: String = "") -> String:
 	assert(code.contains(out) and code.contains("render_mode unshaded, cull_disabled, shadows_disabled;"))
 	if picture.to_upper().contains("LAVA"):
 		return code.replace(out, out + "\n\tALBEDO *= 1.2;")
+	var block: String = WATER_BLOCK
+	var head: String = RIPPLE
+	var quality: int = int(GraphicsSettings.current().quality)
+	if quality >= GraphicsSettings.QUALITY_MEDIUM:
+		var close: bool = quality >= GraphicsSettings.QUALITY_HIGH and GraphicsSettings.full_renderer() and code.contains("ALPHA = ") # opaque water must stay so
+		head = SHORE_HEAD.replace("//BEHIND", SHORE_BEHIND if close else "") + RIPPLE
+		block = WATER_BLOCK.replace("lr2_ripple(lr2_spot.xz * 0.55, ", "lr2_ripple(lr2_spot.xz * 0.55 + lr2_bend, ").replace("lr2_ripple(lr2_spot.zx * 1.7 + 4.0, ", "lr2_ripple(lr2_spot.zx * 1.7 + 4.0 + lr2_bend, ") \
+			.replace("* 0.10 +", "* mix(0.04, 0.10, lr2_far) +").replace("	vec2 lr2_wave", "	float lr2_wide = lr2_cloud(lr2_spot.xz * 0.06 + TIME * 0.03) * 7.0;\n	vec2 lr2_bend = vec2(lr2_wide, lr2_cloud(lr2_spot.zx * 0.09 - TIME * 0.04) * 6.0 - lr2_wide * 0.5); // no pattern of straight waves\n	vec2 lr2_wave")
+		block = SHORE_BLOCK.replace("//CONTACT", SHORE_CONTACT if close else "") + block.replace("ROUGHNESS = mix(0.22, 0.1, lr2_far);", "ROUGHNESS = mix(mix(0.22, 0.1, lr2_far), 0.8, lr2_foam);")
+		code = code.replace("cover = UV2.y *", "whole = UV2.y;\n\tcover = UV2.y *").replace("varying float cover;", "varying float cover;\nvarying float whole;") \
+			.replace("ALPHA = cover;", "ALPHA = shore > 0.0 ? whole * clamp(mix(0.3, 0.97, lr2_deep) + lr2_foam + lr2_rim, 0.0, 1.0) : cover;") \
+			.replace("ALPHA = opacity;", "ALPHA = shore > 0.0 ? clamp(opacity * mix(0.6, 1.4, lr2_deep) + lr2_foam, 0.0, 1.0) * lr2_apart : opacity;")
 	return code.replace("render_mode unshaded, cull_disabled, shadows_disabled;", "render_mode cull_disabled;") \
-		.replace("void vertex() {", RIPPLE).replace(" + shine", "").replace(out, WATER_BLOCK)
+		.replace("void vertex() {", head).replace(" + shine", "").replace(out, block)
 
 
 const VIEW := Vector2i(96, 48)

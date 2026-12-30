@@ -38,6 +38,7 @@ func _init() -> void:
 	WorldLight.lamp("test", Vector3.ZERO, Vector3.ZERO, 5.0, Vector3(1.0, 0.0, 0.02))
 	_check(WorldLight.lights.size() == before, "a black lamp is gone")
 	_ground()
+	_water()
 	print("WORLD_LIGHT checks=%d failures=%d" % [_checks, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -62,6 +63,27 @@ func _ground() -> void:
 			look.ground_parts(material, [grey] as Array[Image], heights)
 			var means = material.get_shader_parameter("means")
 			_check((means != null) == fine and (not fine or absf(means[0] - 0.4) < 0.01), "ground parts style %d quality %d" % [style, quality])
+	settings._cached = before
+
+
+# Shores from Medium on; Classic and lava keep the plain water, opaque water stays opaque.
+func _water() -> void:
+	var settings = load("res://shared/graphics_settings.gd")
+	var look = load("res://shared/world_look.gd")
+	var world_water = load("res://worlds/world_water.gd")
+	var before: Dictionary = settings._cached
+	for style: int in [0, 1]:
+		for quality: int in range(4):
+			settings._cached = settings.sanitize({"style": style, "quality": quality})
+			var fine: bool = style == 1 and quality >= 1
+			for alpha: String in ["", "ALPHA = opacity;"]:
+				for plain: String in [world_water.SEA_CODE, world_water.SHEET_CODE.replace("//ALPHA", alpha), world_water.COURSE_CODE.replace("//ALPHA", alpha)]:
+					var code: String = look.water(plain)
+					var what: String = "water style %d quality %d" % [style, quality]
+					_check(code.contains("land_from") == fine and (style == 1 or code == plain) and code.count("{") == code.count("}"), what)
+					_check(not code.contains("//CONTACT") and not code.contains("//BEHIND") and code.contains("lr2_behind") == (code.contains("hint_depth_texture")), what + " complete")
+					_check(code.contains("ALPHA = ") == plain.contains("ALPHA = ") and (plain.contains("ALPHA = ") or not code.contains("hint_depth_texture")), what + " opaque stays opaque")
+					_check(not look.water(plain, "x/Lava.tga").contains("land_from"), what + " lava")
 	settings._cached = before
 
 

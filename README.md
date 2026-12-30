@@ -9,7 +9,7 @@
 | ![Dino Island](docs/screenshots/dino.jpg) | ![Mars](docs/screenshots/mars.jpg) |
 | ![Arctic](docs/screenshots/arctic.jpg) | ![Xalax](docs/screenshots/xalax.jpg) |
 | ![Beach / Strand](docs/screenshots/story.jpg) | ![Car builder / Autobaukasten](docs/screenshots/builder.jpg) |
-| ![Main menu / Hauptmenü](docs/screenshots/menu.jpg) | |
+| ![Main menu / Hauptmenü](docs/screenshots/menu.jpg) | ![Water / Wasser](docs/screenshots/water.jpg) |
 
 ---
 
@@ -49,7 +49,7 @@ Unter **Optionen → Spielversion** wählst du, wie du spielen willst:
 | | Classic | Modified |
 |---|---|---|
 | Fahrphysik, Waffen, Gegner, Strecken, Abenteuer | wie im Original | wie im Original |
-| Grafik | Beleuchtung und Oberflächen wie 2001 | echte Sonne mit Schatten, Boden mit echter Oberfläche, Gras und Steinchen, glänzende Steine, Wasser mit Spiegelung, Dunst, Leuchten |
+| Grafik | Beleuchtung und Oberflächen wie 2001 | echte Sonne mit Schatten, Boden mit echter Oberfläche, Gras und Steinchen, glänzende Steine, Wasser mit Tiefe, Brandung und Spiegelung, Dunst, Leuchten |
 | Eigene Autos | bis 35 Steine, nur Aussehen | bis 60 Steine; Gewicht und Teile verändern das Fahrverhalten |
 | Splitscreen | Autos auffüllen wie im Original (4 bis 8) | 0 bis 6 Computergegner, eigene Zusatzstrecke |
 | Realistische Antriebe | – | wahlweise |
@@ -153,7 +153,7 @@ Under **Options → Spielversion** (game version) you choose how to play:
 | | Classic | Modified |
 |---|---|---|
 | Car physics, weapons, opponents, tracks, adventure | as in the original | as in the original |
-| Graphics | lighting and surfaces as in 2001 | real sun with shadows, ground with a real surface, grass and pebbles, glossy bricks, reflecting water, haze, glow |
+| Graphics | lighting and surfaces as in 2001 | real sun with shadows, ground with a real surface, grass and pebbles, glossy bricks, water with depth, surf and reflections, haze, glow |
 | Own cars | up to 35 bricks, looks only | up to 60 bricks; weight and parts change the handling |
 | Splitscreen | filled up with cars as in the original (4 to 8) | 0 to 6 computer opponents, an extra track |
 | Realistic drivetrains | – | optional |

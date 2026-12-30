@@ -84,6 +84,16 @@ func _world(world: String) -> void:
 	_check(life.floaters.size() == _count(records, ["cThrusterMobile"]), "%s: floating lights %d" % [world, life.floaters.size()])
 	_check(life.nodes.size() == _count(records, ["cSkeleton", "cLegoStomperMech", "cThrusterMobile", "cModelAndSpotLight", "cWheel"]), world + ": every record has its node")
 	_check(life.problems.is_empty(), "%s: %s" % [world, str(life.problems)])
+	var shores: Array = water.sheets.map(func(s): return s.node) + water.courses + ([water.sea] if water.sea != null else [])
+	shores = shores.filter(func(n): return n.material_override.get_shader_parameter("shore") != null)
+	for node: MeshInstance3D in shores: # the ground picture lies where the ground is
+		var m: ShaderMaterial = node.material_override
+		var points: PackedVector3Array = WorldWater._terrain_points(region)
+		var spot: Vector3 = points[200 * 513 + 77]
+		var g: Vector2 = (Vector2(spot.x, spot.z) - m.get_shader_parameter("land_from")) / m.get_shader_parameter("land_size") * 512.0
+		_check(g.distance_to(Vector2(77, 200)) < 0.01 and absf(m.get_shader_parameter("land").get_image().get_pixel(77, 200).r - spot.y) < 0.001 and not m.shader.code.contains("LAVA"), "%s: ground below %s" % [world, node.name])
+	print("SHORES ", world, " ", shores.map(func(n): return n.name))
+	_check(water.sea == null or shores.has(water.sea) == WorldWater.GraphicsSettings.improved(), world + ": the sea has a shore")
 	if SEA.has(world):
 		_check(absf(water.sea_level - SEA[world]) < 0.01 and water.sea != null, "%s: sea at %.3f" % [world, water.sea_level])
 	else:

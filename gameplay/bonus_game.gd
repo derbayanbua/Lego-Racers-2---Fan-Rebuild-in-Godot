@@ -184,6 +184,7 @@ func tick(delta: float, car: Node3D) -> void:
 		p.node.rotate_y(delta)
 		if carried.size() < MAX_CARRIED and car.touches(p.position, PICKUP_HALF):
 			p.taken = true
+			p.erase("velocity") # caught in flight
 			p.node.visible = false
 			carried.append(p)
 	if not carried.is_empty() and car_position.distance_squared_to(goal) < DELIVER_SQUARED:
