@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.2 (30.12.2026)
+
+**DE**
+- **Ruhigere Kanten beim Fahren:** Die Kantenglättung ist auf Mittel, Hoch und Ultra jeweils eine Stufe feiner. Das Bild
+  bleibt dabei scharf.
+- **Weichere Ränder an Palmen, Netzen und Ketten** („Modified“, ab Grafikstufe Mittel).
+- Ultra in 4K behält die bisherige Stufe, damit der Speicher der Grafikkarte reicht. Niedrig ist unverändert.
+
+**EN**
+- **Calmer edges while driving:** edge smoothing is one step finer on Medium, High and Ultra. The picture stays sharp.
+- **Softer edges on palms, nets and chains** ("Modified", from graphics level Medium).
+- Ultra in 4K keeps the step it had, so that the memory of the graphics card is enough. Low is unchanged.
+
 ## 1.3.1 (30.12.2026)
 
 **DE**

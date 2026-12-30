@@ -138,6 +138,10 @@ void fragment() {
 	//ALPHA
 }
 """
+const SOFT_CUT := """ALPHA = t.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ALPHA_ANTIALIASING_EDGE = 0.3;
+	ALPHA_TEXTURE_COORDINATE = at_picture * vec2(textureSize(picture, 0));"""
 const REFLECTION := """vec3 r = mat3(VIEW_MATRIX) * (2.0 * dot(n, eye) * n - eye);
 	r = turned(turn) * r;
 	at_second = vec2(r.x, -r.y) * %s + 0.5;"""
@@ -243,7 +247,9 @@ static func _build(old: BaseMaterial3D, extras: Dictionary, see_through: Array, 
 static func _shader(look: Array) -> Shader:
 	# Added pictures and the portal are light themselves, they stay as they are.
 	var fine: bool = GraphicsSettings.improved() and look[0] != 4 and look[4] != "PORTAL"
-	var key: Array = look + [fine]
+	# Leaves, nets and chains: their edges are smoothed with the samples of MSAA.
+	var soft: bool = fine and look[1] and look[0] == 0 and GraphicsSettings.full_renderer()
+	var key: Array = look + [fine, soft]
 	if _shaders.has(key):
 		return _shaders[key]
 	var layer: String = ""
@@ -256,10 +262,10 @@ static func _shader(look: Array) -> Shader:
 	shader.code = (FINE_CODE.replace("//TURNED", turned) if fine else CODE) \
 		.replace("//LIGHT", preload("res://shared/world_look.gd").lamps_only() if fine else Light.SHADER) \
 		.replace("//BAKED", "full += e;\n\tday += e;\n\town = vec3(0.0);" if look[2] else "") \
-		.replace("//MODE", ", blend_add" if look[0] == 4 else "") \
+		.replace("//MODE", ", blend_add" if look[0] == 4 else ", alpha_to_coverage" if soft else "") \
 		.replace("//MOVE", ("e = COLOR.rgb;\n\t" if look[2] else "") + str(MOVES.get(look[4], ""))) \
 		.replace("//LAYER", layer) \
-		.replace("//CUT", "if (t.a < 0.5) discard;" if look[1] else "") \
+		.replace("//CUT", SOFT_CUT if soft else "if (t.a < 0.5) discard;" if look[1] else "") \
 		.replace("//ALPHA", "ALPHA = fade;" if look[0] == 4 else "ALPHA = t.a * fade;" if look[0] != 0 else "")
 	_shaders[key] = shader
 	return shader

@@ -34,7 +34,7 @@ func _run() -> void:
 	var bad: Dictionary = GraphicsSettings.sanitize({"quality": 99, "render_scale": 7.0, "resolution": Vector2i(10, 10), "vsync": false})
 	check(bad.quality == 3 and bad.render_scale == 1.0 and bad.resolution == Vector2i(1920, 1080) and bad.vsync == false, "sanitize clamps invalid values")
 	check(GraphicsSettings.profile({"quality": 2}).view_distance == 1.0 and GraphicsSettings.profile({"quality": 2}).scenery_range == 0.0, "Hoch keeps the reference view distance and unlimited scenery")
-	check(GraphicsSettings.profile({"quality": 0}).msaa == Viewport.MSAA_DISABLED and GraphicsSettings.profile({"quality": 3}).msaa == Viewport.MSAA_4X, "MSAA scales with tier")
+	check(GraphicsSettings.profile({"quality": 0}).msaa == Viewport.MSAA_DISABLED and range(4).map(func(q): return int(GraphicsSettings.profile({"quality": q}).msaa)) == [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X], "MSAA scales with tier")
 
 	# --- persistence (isolated path) ---------------------------------------------
 	var s: Dictionary = {"fullscreen": true, "resolution": Vector2i(3840, 2160), "render_scale": 0.75, "quality": 3, "vsync": false}
@@ -47,7 +47,11 @@ func _run() -> void:
 	var vp := SubViewport.new()
 	root.add_child(vp)
 	GraphicsSettings.apply_to_viewport(vp, {"quality": 3, "render_scale": 0.5})
-	check(vp.msaa_3d == Viewport.MSAA_4X and is_equal_approx(vp.scaling_3d_scale, 0.5), "Ultra + 50 %: MSAA 4x, 3D scale 0.5")
+	check(vp.msaa_3d == Viewport.MSAA_8X and is_equal_approx(vp.scaling_3d_scale, 0.5) and not vp.use_taa, "Ultra + 50 %: MSAA 8x, 3D scale 0.5")
+	GraphicsSettings.apply_to_viewport(vp, {"quality": 3, "resolution": Vector2i(3840, 2160)})
+	check(vp.msaa_3d == Viewport.MSAA_4X, "Ultra in 4K: MSAA 4x, the memory of the card is limited")
+	GraphicsSettings.apply_to_viewport(vp, {"quality": 3, "resolution": Vector2i(2560, 1440)})
+	check(vp.msaa_3d == Viewport.MSAA_8X, "Ultra in 1440p: MSAA 8x")
 	check(vp.anisotropic_filtering_level == Viewport.ANISOTROPY_16X, "Ultra: 16x anisotropy")
 	GraphicsSettings.apply_to_viewport(vp, {"quality": 0})
 	check(vp.msaa_3d == Viewport.MSAA_DISABLED and vp.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA, "Niedrig: FXAA instead of MSAA")

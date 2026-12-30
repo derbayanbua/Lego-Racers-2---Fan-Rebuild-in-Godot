@@ -34,9 +34,9 @@ const RENDER_SCALES: Array[float] = [0.5, 0.67, 0.75, 0.85, 1.0]
 # unchanged look). "Hoch" is the reference look the game had before.
 const PROFILES: Array[Dictionary] = [
 	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "anisotropy": 1, "shadow_atlas": 1024, "shadows": false, "view_distance": 0.7, "scenery_range": 450.0, "lod_threshold": 4.0},
-	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "anisotropy": 2, "shadow_atlas": 2048, "shadows": true, "view_distance": 0.85, "scenery_range": 750.0, "lod_threshold": 2.0},
-	{"msaa": Viewport.MSAA_2X, "fxaa": false, "anisotropy": 3, "shadow_atlas": 4096, "shadows": true, "view_distance": 1.0, "scenery_range": 0.0, "lod_threshold": 1.0},
-	{"msaa": Viewport.MSAA_4X, "fxaa": false, "anisotropy": 4, "shadow_atlas": 8192, "shadows": true, "view_distance": 1.25, "scenery_range": 0.0, "lod_threshold": 0.5},
+	{"msaa": Viewport.MSAA_2X, "fxaa": true, "anisotropy": 2, "shadow_atlas": 2048, "shadows": true, "view_distance": 0.85, "scenery_range": 750.0, "lod_threshold": 2.0},
+	{"msaa": Viewport.MSAA_4X, "fxaa": false, "anisotropy": 3, "shadow_atlas": 4096, "shadows": true, "view_distance": 1.0, "scenery_range": 0.0, "lod_threshold": 1.0},
+	{"msaa": Viewport.MSAA_8X, "fxaa": false, "anisotropy": 4, "shadow_atlas": 8192, "shadows": true, "view_distance": 1.25, "scenery_range": 0.0, "lod_threshold": 0.5},
 ]
 
 static var settings_path: String = DEFAULT_PATH
@@ -144,15 +144,19 @@ static func apply_to_window(win: Window, s: Dictionary) -> Dictionary:
 
 # Per viewport (root window or a splitscreen SubViewport). Each view gets its
 # own anti-aliasing and 3D scale, so splitscreen costs scale with view size.
+# No TAA or FSR 2: measured against a picture of four times the pixels both are
+# three times further off while driving than MSAA with SMAA, and TAA is blurred.
 static func apply_to_viewport(vp: Viewport, s: Dictionary) -> Dictionary:
 	var clean: Dictionary = sanitize(s)
 	var p: Dictionary = profile(clean)
 	vp.msaa_3d = int(p.msaa)
+	if vp.msaa_3d == Viewport.MSAA_8X and _lines(clean) > 1440.0:
+		vp.msaa_3d = Viewport.MSAA_4X # 8 samples at 4K need more than 1 GB on the card
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if bool(p.fxaa) else Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	if full_renderer():
 		vp.use_debanding = true
-		if int(clean.quality) >= QUALITY_HIGH:
+		if int(clean.quality) >= QUALITY_MEDIUM:
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 		if float(clean.render_scale) < 1.0:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
@@ -161,6 +165,12 @@ static func apply_to_viewport(vp: Viewport, s: Dictionary) -> Dictionary:
 	vp.mesh_lod_threshold = float(p.lod_threshold)
 	vp.positional_shadow_atlas_size = int(p.shadow_atlas) / 2
 	return {"msaa": vp.msaa_3d, "fxaa": vp.screen_space_aa, "scale": vp.scaling_3d_scale, "anisotropy": vp.anisotropic_filtering_level}
+
+
+# Height of the picture that is drawn.
+static func _lines(s: Dictionary) -> float:
+	var height: int = DisplayServer.screen_get_size().y if bool(s.fullscreen) and not is_headless() else int(s.resolution.y)
+	return height * float(s.render_scale)
 
 
 # Terrain shaders (world_terrain.gd, island_terrain_material.gd): Niedrig keeps
