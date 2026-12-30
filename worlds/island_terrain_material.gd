@@ -145,5 +145,12 @@ static func build() -> Dictionary:
 	material.set_shader_parameter("slots", ImageTexture.create_from_image(slot_img))
 	material.set_shader_parameter("weights", ImageTexture.create_from_image(weight_img))
 	material.set_shader_parameter("uv_repeat", UV_REPEAT_SAMPLES)
+	var place = JSON.parse_string(FileAccess.get_file_as_string(terr.root + "terrain-region.json"))
+	var raw := FileAccess.get_file_as_bytes(terr.root + "terrain-heights.u16le")
+	var heights := PackedFloat32Array()
+	heights.resize(raw.size() / 2)
+	for i: int in range(heights.size()):
+		heights[i] = raw.decode_u16(i * 2) * float(place.source_transform.scale[1]) + float(place.source_transform.translation[1])
+	preload("res://shared/world_look.gd").ground_parts(material, images, heights)
 	GraphicsSettings.apply_to_terrain_material(material)
 	return {"ok": true, "error": "", "material": material, "surfaces": surface_names.size(), "records": slot_data.records.size()}

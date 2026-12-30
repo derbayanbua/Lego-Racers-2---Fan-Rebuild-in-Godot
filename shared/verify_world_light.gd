@@ -37,8 +37,32 @@ func _init() -> void:
 	_check(WorldLight.lights.size() == before + 1, "a lamp exists once")
 	WorldLight.lamp("test", Vector3.ZERO, Vector3.ZERO, 5.0, Vector3(1.0, 0.0, 0.02))
 	_check(WorldLight.lights.size() == before, "a black lamp is gone")
+	_ground()
 	print("WORLD_LIGHT checks=%d failures=%d" % [_checks, _failed])
 	quit(1 if _failed > 0 else 0)
+
+
+# The improved ground of every quality; Classic keeps the plain one.
+func _ground() -> void:
+	var settings = load("res://shared/graphics_settings.gd")
+	var look = load("res://shared/world_look.gd")
+	var before: Dictionary = settings._cached
+	for style: int in [0, 1]:
+		for quality: int in range(4):
+			settings._cached = settings.sanitize({"style": style, "quality": quality})
+			var fine: bool = style == 1 and quality >= 1
+			for file: String in ["res://worlds/world_terrain.gd", "res://worlds/island_terrain_material.gd"]:
+				var code: String = look.ground_shader(load(file).SHADER_CODE)
+				_check(code.contains("lr2_piece") == fine and not code.contains("//LIGHT") and not code.contains("//DETAIL") and code.count("{") == code.count("}"), "ground shader style %d quality %d" % [style, quality])
+			var material := ShaderMaterial.new()
+			var grey := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+			grey.fill(Color(0.4, 0.4, 0.4))
+			var heights := PackedFloat32Array()
+			heights.resize(16)
+			look.ground_parts(material, [grey] as Array[Image], heights)
+			var means = material.get_shader_parameter("means")
+			_check((means != null) == fine and (not fine or absf(means[0] - 0.4) < 0.01), "ground parts style %d quality %d" % [style, quality])
+	settings._cached = before
 
 
 func _payload() -> PackedByteArray:

@@ -215,6 +215,7 @@ func _apply_terrain_material() -> bool:
 	for node: Node in region.find_children("*", "MeshInstance3D", true, false):
 		(node as MeshInstance3D).material_override = built.material
 		applied = true
+	preload("res://worlds/ground_cover.gd").add(region, built.material, region.holes)
 	return applied
 
 

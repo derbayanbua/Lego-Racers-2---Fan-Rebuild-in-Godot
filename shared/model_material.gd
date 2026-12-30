@@ -133,6 +133,8 @@ void fragment() {
 	smooth_part *= smoothstep(0.02, 0.2, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b))); // rubber and shades stay dull
 	ROUGHNESS = mix(0.85, 0.3, smooth_part);
 	SPECULAR = mix(0.2, 0.5, smooth_part);
+	CLEARCOAT = smooth_part; // polished plastic
+	CLEARCOAT_ROUGHNESS = 0.12;
 	//ALPHA
 }
 """

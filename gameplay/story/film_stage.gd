@@ -162,6 +162,7 @@ func _build_ground() -> Dictionary:
 		if material.get("ok", false):
 			for mesh: MeshInstance3D in _region.find_children("*", "MeshInstance3D", true, false):
 				mesh.material_override = material.material
+			preload("res://worlds/ground_cover.gd").add(_region, material.material, _region.holes)
 	else:
 		var info: Dictionary = WorldCatalog.info(world_id)
 		_region = preload("res://worlds/world_terrain.gd").new()
@@ -172,6 +173,11 @@ func _build_ground() -> Dictionary:
 	return {"ok": true, "error": ""}
 
 
+func _sky_colours() -> Array:
+	var colours: Dictionary = WorldCatalog.info(world_id) if world_id != "sandy" else {}
+	return [colours.get("sky_top", Color(0.29, 0.50, 0.78)), colours.get("sky_horizon", Color(0.72, 0.80, 0.88))]
+
+
 func _build_light() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -180,9 +186,8 @@ func _build_light() -> void:
 	add_child(sun)
 	var sky := Sky.new()
 	var look := ProceduralSkyMaterial.new()
-	var colours: Dictionary = WorldCatalog.info(world_id)if world_id != "sandy" else {}
-	look.sky_top_color = colours.get("sky_top", Color(0.29, 0.50, 0.78))
-	look.sky_horizon_color = colours.get("sky_horizon", Color(0.72, 0.80, 0.88))
+	look.sky_top_color = _sky_colours()[0]
+	look.sky_horizon_color = _sky_colours()[1]
 	look.ground_horizon_color = look.sky_horizon_color
 	sky.sky_material = look
 	var settings := Environment.new()
@@ -276,8 +281,7 @@ func _choose_layers() -> void:
 	layers.mask = best
 	preload("res://shared/world_light.gd").set_world(_records, layers)
 	if has_node("Sun"): # a film in a running race uses the race's
-		var sky: ProceduralSkyMaterial = $Surroundings.environment.sky.sky_material
-		preload("res://shared/world_look.gd").dress($Surroundings.environment, $Sun, sky.sky_top_color, sky.sky_horizon_color)
+		preload("res://shared/world_look.gd").dress($Surroundings.environment, $Sun, _sky_colours()[0], _sky_colours()[1])
 	if best == _scenery_mask:
 		return
 	_scenery_mask = best

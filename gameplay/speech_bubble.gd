@@ -12,7 +12,7 @@ func _init() -> void:
 	visible = false
 
 
-# Vector3.INF hides it. [A] edge 2.5 like the other sprites of size 1.
+# Vector3.INF hides it. Size 1 (0x47E5C3) = edge 2.5.
 func show_over(feet: Vector3, delta: float) -> void:
 	_age += delta
 	texture = _pictures[int(_age * 3.0) % 4]

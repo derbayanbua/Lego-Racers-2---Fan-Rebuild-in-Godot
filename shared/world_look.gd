@@ -11,23 +11,106 @@ const GraphicsSettings = preload("res://shared/graphics_settings.gd")
 const WorldLight = preload("res://shared/world_light.gd")
 
 const GROUND_BLOCK := """
-	float seen = length(VERTEX);
-	float mean = max(dot(textureLod(surfaces, vec3(uv, max(s.x, 0.0)), 7.0).rgb, vec3(0.333)), 0.05);
-	float broad = dot(texture(surfaces, vec3(uv * 0.11 + 0.37, max(s.x, 0.0))).rgb, vec3(0.333)) / mean;
-	float grain = dot(texture(surfaces, vec3(uv * 5.3, max(s.x, 0.0))).rgb, vec3(0.333)) / mean;
-	col *= mix(1.0, clamp(broad, 0.6, 1.4), 0.3); // hides the repeating picture
-	col *= mix(1.0, clamp(grain, 0.6, 1.4), 0.35 * (1.0 - smoothstep(5.0, 35.0, seen)));
-	float high = dot(col, vec3(0.333)) * RELIEF * (1.0 - smoothstep(6.0, 30.0, seen));
-	vec3 dx = dFdx(VERTEX);
-	vec3 dy = dFdy(VERTEX);
-	vec3 r1 = cross(dy, NORMAL);
-	vec3 r2 = cross(NORMAL, dx);
-	float det = dot(dx, r1);
-	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (dFdx(high) * r1 + dFdy(high) * r2));
+//DETAIL
 	ALBEDO = lr2_out(clamp(col * lit, 0.0, 1.0), OUTPUT_IS_SRGB);
 	EMISSION = lr2_extra(col, day, lamps, OUTPUT_IS_SRGB);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.25;"""
+
+
+const GROUND_FUNCS := """
+uniform sampler2DArray reliefs : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D heights : filter_linear_mipmap, repeat_disable;
+uniform float means[16];
+float lr2_dice(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+float lr2_cloud(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(lr2_dice(i), lr2_dice(i + vec2(1.0, 0.0)), f.x), mix(lr2_dice(i + vec2(0.0, 1.0)), lr2_dice(i + vec2(1.0)), f.x), f.y);
+}
+// The picture at two different places, mixed by "part", so that it never repeats;
+// lean = how its surface tilts along the picture's axes.
+vec3 lr2_piece(vec2 uv, float layer, vec4 shift, float part, out vec2 lean) {
+	vec2 dx = dFdx(uv), dy = dFdy(uv);
+	vec3 c = textureGrad(surfaces, vec3(uv + shift.xy, layer), dx, dy).rgb;
+	lean = textureGrad(reliefs, vec3(uv + shift.xy, layer), dx, dy).rg * 2.0 - 1.0;
+	if (VARIED) {
+		vec3 other = textureGrad(surfaces, vec3(uv + shift.zw, layer), dx, dy).rgb;
+		float k = smoothstep(0.2, 0.8, part - 0.1 * dot(c - other, vec3(1.0)));
+		c = mix(c, other, k);
+		lean = mix(lean, textureGrad(reliefs, vec3(uv + shift.zw, layer), dx, dy).rg * 2.0 - 1.0, k);
+	}
+	return c;
+}
+"""
+# Takes the place of the plain loop over the layers. The weights stay the original
+# ones, but within a transition the higher parts of a picture (bright = high) stand
+# out of the lower ones. Neighbouring records list the same pictures in a different
+# order, so nothing here may depend on the order.
+const GROUND_LOOP := """vec3 col = vec3(0.0);
+	float total = 0.0;
+	vec3 tilt = vec3(0.0);
+	float seen = length(VERTEX);
+	float middle = 1.0 - smoothstep(8.0, 60.0, seen);
+	float near = 1.0 - smoothstep(4.0, 22.0, seen);
+	float place = lr2_cloud(uv * 0.35) * 5.0;
+	vec4 shift = VARIED ? sin(vec4(3.0, 7.0, 3.0, 7.0) * (floor(place) + vec4(0.0, 0.0, 1.0, 1.0))) : vec4(0.0);
+	vec4 share = vec4(0.0);
+	for (int i = 0; i < 4; i++) {
+		if (s[i] > 254.5) break;
+		float a = i == 0 ? 1.0 : clamp(w[i] * (240.0 / 255.0), 0.0, 1.0);
+		share *= 1.0 - a;
+		share[i] = a;
+	}
+	for (int i = 0; i < 4; i++) {
+		if (share[i] < 0.004) continue;
+		vec2 lean;
+		vec3 t = lr2_piece(uv, s[i], shift, fract(place), lean) * bw.y;
+		vec3 way = vec3(lean.x, 0.0, -lean.y) * bw.y;
+		if (bw.x > 0.02) {
+			t += lr2_piece(uv_x, s[i], shift, fract(place), lean) * bw.x;
+			way += vec3(0.0, lean.y, -lean.x) * bw.x;
+		}
+		if (bw.z > 0.02) {
+			t += lr2_piece(uv_z, s[i], shift, fract(place), lean) * bw.z;
+			way += vec3(lean.x, lean.y, 0.0) * bw.z;
+		}
+		t /= bw.y + (bw.x > 0.02 ? bw.x : 0.0) + (bw.z > 0.02 ? bw.z : 0.0);
+		float mean = means[int(s[i] + 0.5)];
+		// small shares stay small: some records end with them, that must not show as an edge
+		float force = share[i] * share[i] * (3.0 - 2.0 * share[i]) * exp(1.3 * clamp(dot(t, vec3(0.333)) / mean, 0.5, 1.5));
+		float broad = dot(texture(surfaces, vec3(uv * 0.11 + 0.37, s[i])).rgb, vec3(0.333)) / mean;
+		t *= mix(1.0, clamp(broad, 0.6, 1.4), 0.3); // hides the repeating picture
+		if (middle > 0.0) { // the same picture smaller, so that the ground stays sharp close by
+			float grain = dot(texture(surfaces, vec3(uv * 5.3, s[i])).rgb, vec3(0.333)) / mean;
+			float crumbs = dot(texture(surfaces, vec3(uv.yx * 17.0, s[i])).rgb, vec3(0.333)) / mean;
+			t *= mix(1.0, clamp(grain, 0.6, 1.4), 0.6 * middle) * mix(1.0, clamp(crumbs, 0.55, 1.45), 0.55 * near);
+			vec2 fine = (texture(reliefs, vec3(uv * 5.3, s[i])).rg * 2.0 - 1.0) * 0.9 * middle;
+			fine += (texture(reliefs, vec3(uv.yx * 17.0, s[i])).gr * -2.0 + 1.0) * 0.63 * near;
+			way += vec3(fine.x, 0.0, -fine.y) * bw.y;
+		}
+		col += t * force;
+		tilt += way * force;
+		total += force;
+	}
+	col /= max(total, 0.0001);
+	tilt /= max(total, 0.0001);
+	total = min(total * 1000.0, 1.0);"""
+const GROUND_RELIEF := """	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(obj_normal) + tilt, 0.0)).xyz);
+	vec2 spot = (grid + 0.5) / 513.0; // hollows are darker, ridges a little brighter
+	float deep = (textureLod(heights, spot, 3.0).r + textureLod(heights, spot, 5.0).r) * 0.5 - texture(heights, spot).r;
+	col *= 1.12 - clamp(deep * 0.02, -0.08, 0.15);
+"""
+const GROUND_PLAIN := """	float seen = length(VERTEX);
+	float mean = max(dot(textureLod(surfaces, vec3(uv, max(s.x, 0.0)), 7.0).rgb, vec3(0.333)), 0.05);
+	float broad = dot(texture(surfaces, vec3(uv * 0.11 + 0.37, max(s.x, 0.0))).rgb, vec3(0.333)) / mean;
+	float grain = dot(texture(surfaces, vec3(uv * 5.3, max(s.x, 0.0))).rgb, vec3(0.333)) / mean;
+	col *= mix(1.0, clamp(broad, 0.6, 1.4), 0.3); // hides the repeating picture
+	col *= mix(1.0, clamp(grain, 0.6, 1.4), 0.6 * (1.0 - smoothstep(8.0, 60.0, seen)));
+"""
+const RELIEF: float = 3.5 # steepness, brightness taken as height
 
 
 # Turns the terrain shader of world_terrain.gd / island_terrain_material.gd into
@@ -38,11 +121,50 @@ static func ground_shader(code: String) -> String:
 	var full: String = "lit = min(texelFetch(lr2_lights, ivec2(0, 1), 0).rgb + amb + dif, vec3(1.0));"
 	var out: String = "ALBEDO = OUTPUT_IS_SRGB ? col : lr2_linear(col);"
 	assert(code.contains(full) and code.contains(out) and code.contains(") * lit;"))
+	var quality: int = int(GraphicsSettings.current().quality)
+	if quality >= GraphicsSettings.QUALITY_MEDIUM:
+		code = code.replace("\r", "") # files may have Windows line ends
+		var from: int = code.find("vec3 col = vec3(0.0);")
+		var to: int = code.find("total = 1.0;\n\t}", from)
+		assert(from > 0 and to > 0)
+		code = code.substr(0, from) + GROUND_LOOP + code.substr(to + "total = 1.0;\n\t}".length())
+		code = code.replace("varying vec2 grid;", "const bool VARIED = %s;%svarying vec2 grid;" % [quality >= GraphicsSettings.QUALITY_HIGH, GROUND_FUNCS])
 	return code.replace("render_mode unshaded, shadows_disabled;", "render_mode cull_back;") \
-		.replace("varying vec3 lit;", "varying vec3 lit;\nvarying vec3 lamps;\nvarying vec3 day;\nconst float RELIEF = 0.1;") \
+		.replace("varying vec3 lit;", "varying vec3 lit;\nvarying vec3 lamps;\nvarying vec3 day;") \
 		.replace(full, "lit = min(texelFetch(lr2_lights, ivec2(0, 4), 0).rgb + texelFetch(lr2_lights, ivec2(0, 3), 0).rgb, vec3(1.0));\n\tlamps = amb + dif;\n\tday = texelFetch(lr2_lights, ivec2(0, 4), 0).rgb + gloss;") \
-		.replace(") * lit;", ");").replace(out, GROUND_BLOCK) \
+		.replace(") * lit;", ");").replace(out, GROUND_BLOCK.replace("//DETAIL\n", GROUND_RELIEF if quality >= GraphicsSettings.QUALITY_MEDIUM else GROUND_PLAIN)) \
 		.replace("//LIGHT", lamps_only())
+
+
+# What the improved ground needs besides the original data: images = pictures of the
+# layers, heights = 513 x 513 in metres.
+static func ground_parts(material: ShaderMaterial, images: Array[Image], heights: PackedFloat32Array) -> void:
+	if not GraphicsSettings.improved() or int(GraphicsSettings.current().quality) < GraphicsSettings.QUALITY_MEDIUM:
+		return
+	var reliefs: Array[Image] = []
+	var means := PackedFloat32Array()
+	for image: Image in images:
+		preload("res://ui/loading_screen.gd").tick()
+		var relief: Image = image.duplicate()
+		relief.clear_mipmaps()
+		relief.convert(Image.FORMAT_L8)
+		relief.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+		var dot: Image = relief.duplicate()
+		dot.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+		means.append(maxf(dot.get_pixel(0, 0).r, 0.05))
+		relief.bump_map_to_normal_map(RELIEF / means[-1])
+		relief.convert(Image.FORMAT_RG8)
+		relief.generate_mipmaps()
+		reliefs.append(relief)
+	means.resize(16)
+	var array := Texture2DArray.new()
+	array.create_from_images(reliefs)
+	material.set_shader_parameter("reliefs", array)
+	material.set_shader_parameter("means", means)
+	var side: int = roundi(sqrt(heights.size()))
+	var map := Image.create_from_data(side, side, false, Image.FORMAT_RF, heights.to_byte_array())
+	map.generate_mipmaps()
+	material.set_shader_parameter("heights", ImageTexture.create_from_image(map))
 
 
 # The original light function without the brightest sun, that one is a real light
@@ -96,12 +218,17 @@ static func water(code: String, picture: String = "") -> String:
 		.replace("void vertex() {", RIPPLE).replace(" + shine", "").replace(out, WATER_BLOCK)
 
 
+const VIEW := Vector2i(96, 48)
+
+
 # Haze, light from all sides and reflections in the colours of the world's own sky pictures.
 static func tone(settings: Environment, sky_box: Node3D) -> void:
 	if settings == null or not GraphicsSettings.improved():
 		return
 	var top := Vector4.ZERO # sum of colours, count
 	var edge := Vector4.ZERO
+	var view := PackedVector4Array() # the sky all round, for reflections
+	view.resize(VIEW.x * VIEW.y)
 	for node: MeshInstance3D in sky_box.find_children("*", "MeshInstance3D", true, false):
 		for s: int in range(node.mesh.get_surface_count()):
 			var material := node.get_active_material(s) as ShaderMaterial
@@ -112,18 +239,21 @@ static func tone(settings: Environment, sky_box: Node3D) -> void:
 			image = image.duplicate()
 			if image.is_compressed() and image.decompress() != OK:
 				continue
-			image.resize(16, 16, Image.INTERPOLATE_LANCZOS)
+			image.resize(64, 64, Image.INTERPOLATE_LANCZOS)
 			var arrays: Array = node.mesh.surface_get_arrays(s)
 			var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(at.size()))
+			var steps: int = clampi(roundi(200.0 / sqrt(order.size() / 3.0)), 4, 56)
 			for t: int in range(0, order.size() - 2, 3):
-				for i: int in range(9):
-					for j: int in range(9 - i):
-						var w := Vector3(i, j, 8 - i - j) / 8.0
+				for i: int in range(steps + 1):
+					for j: int in range(steps + 1 - i):
+						var w := Vector3(i, j, steps - i - j) / steps
 						var way: Vector3 = (node.global_basis * (at[order[t]] * w.x + at[order[t + 1]] * w.y + at[order[t + 2]] * w.z)).normalized()
 						var p: Vector2 = uv[order[t]] * w.x + uv[order[t + 1]] * w.y + uv[order[t + 2]] * w.z
-						var c: Color = image.get_pixel(clampi(int(fposmod(p.x, 1.0) * 16.0), 0, 15), clampi(int(fposmod(p.y, 1.0) * 16.0), 0, 15))
+						var c: Color = image.get_pixel(int(fposmod(p.x, 1.0) * 63.99), int(fposmod(p.y, 1.0) * 63.99))
+						var cell := Vector2i(int(fposmod(atan2(way.x, -way.z) / TAU, 1.0) * (VIEW.x - 0.01)), int(acos(clampf(way.y, -1.0, 1.0)) / PI * (VIEW.y - 0.01)))
+						view[cell.y * VIEW.x + cell.x] += Vector4(c.r, c.g, c.b, 1.0)
 						if way.y > 0.5:
 							top += Vector4(c.r, c.g, c.b, 1.0)
 						elif way.y > 0.02 and way.y < 0.3:
@@ -136,12 +266,18 @@ static func tone(settings: Environment, sky_box: Node3D) -> void:
 	settings.volumetric_fog_albedo = far.lightened(0.3)
 	var mean: Color = above.lerp(far, 0.5)
 	settings.ambient_light_color = Color.WHITE.lerp(mean / maxf(mean.get_luminance(), 0.05), 0.2)
-	if settings.sky != null and settings.sky.sky_material is ProceduralSkyMaterial: # only seen in reflections
-		var look: ProceduralSkyMaterial = settings.sky.sky_material
-		look.sky_top_color = above
-		look.sky_horizon_color = far
-		look.ground_horizon_color = far.darkened(0.4)
-		look.ground_bottom_color = far.darkened(0.7)
+	if settings.sky != null: # only seen in reflections
+		var round := Image.create(VIEW.x, VIEW.y, false, Image.FORMAT_RGB8)
+		for y: int in range(VIEW.y):
+			for x: int in range(VIEW.x):
+				var sum: Vector4 = view[y * VIEW.x + x]
+				var c: Color = Color(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w) if sum.w > 0.0 else above.lerp(far, float(y) / VIEW.y * 2.0)
+				if y > VIEW.y / 2:
+					c = far.darkened(lerpf(0.4, 0.7, y * 2.0 / VIEW.y - 1.0))
+				round.set_pixel(x, y, c)
+		var look := PanoramaSkyMaterial.new()
+		look.panorama = ImageTexture.create_from_image(round)
+		settings.sky.sky_material = look
 
 
 # Sun and surroundings of a world; views = pictures drawn at the same time.
@@ -205,11 +341,8 @@ static func dress(settings: Environment, sun: DirectionalLight3D, sky_top: Color
 		return
 	settings.ssil_enabled = true
 	settings.ssil_intensity = 0.8
-	# The two dearest ones only while a single picture is drawn.
-	settings.sdfgi_enabled = views == 1
-	settings.sdfgi_use_occlusion = true
-	settings.sdfgi_min_cell_size = 0.4
-	settings.sdfgi_energy = 0.8
+	# No SDFGI: it takes the light from all sides out of every shadow.
+	# Haze with depth only while a single picture is drawn.
 	settings.volumetric_fog_enabled = views == 1
 	settings.volumetric_fog_density = 0.004
 	settings.volumetric_fog_albedo = horizon.lightened(0.3)

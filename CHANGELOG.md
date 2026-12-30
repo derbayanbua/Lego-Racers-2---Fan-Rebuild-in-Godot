@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.3.0 (30.12.2026)
+
+**DE**
+- **Neuer Boden („Modified“):** Erde, Gras, Schnee und Fels haben eine echte Oberfläche, die das Licht fängt. Das
+  Bodenbild wiederholt sich nicht mehr sichtbar, Übergänge greifen ineinander, und direkt vor dem Auto bleibt der Boden scharf.
+- **Gras und Steinchen („Modified“, ab Grafikstufe Hoch):** Auf grünem Boden wachsen Büschel im Wind, sonst liegen kleine
+  Steine. Beides ist nur Schmuck und stört beim Fahren nicht.
+- **Hellere Schatten auf Grafikstufe Ultra („Modified“):** Mars war dort viel zu dunkel, Arktis und Xalax hatten grünliche
+  Schatten. Der Effekt dahinter ist weg, Ultra braucht dadurch auch weniger Leistung.
+- **Glänzende Steine („Modified“):** LEGO Steine wirken wie lackierter Kunststoff und spiegeln den Himmel der jeweiligen Welt.
+- **Bluthund:** Er folgt der Strecke wie im Original knapp über der Fahrbahn und zerplatzt, wenn er den Boden berührt.
+- **Korkenzieher:** Der Bohrkopf sitzt an der richtigen Stelle vor der Rakete, und sein Klang läuft hörbar an.
+- **Bonusspiele:** Verlorene Teile rutschen an steilen Hängen nicht mehr endlos weiter.
+
+**EN**
+- **New ground ("Modified"):** earth, grass, snow and rock have a real surface that catches the light. The ground picture no
+  longer repeats visibly, transitions interlock, and the ground stays sharp right in front of the car.
+- **Grass and pebbles ("Modified", from graphics level High):** tufts sway on green ground, small stones lie elsewhere. Both
+  are decoration only and do not get in the way.
+- **Brighter shadows on graphics level Ultra ("Modified"):** Mars was far too dark there, Arctic and Xalax had greenish
+  shadows. The effect behind it is gone, so Ultra also needs less power.
+- **Glossy bricks ("Modified"):** LEGO bricks look like polished plastic and reflect the sky of their world.
+- **Bloodhound:** it follows the track just above the road as in the original and bursts when it touches the ground.
+- **Corkscrew:** the drill head sits in its proper place in front of the rocket, and its sound audibly winds up.
+- **Bonus games:** lost parts no longer slide down steep slopes for ever.
+
 ## 1.2.4 (30.12.2026)
 
 **DE**

@@ -975,7 +975,8 @@ func _advance_four_wheels(stage: Dictionary, delta: float) -> Dictionary:
 
 # Godot's floating slide keeps the velocity, so what runs into a contact is taken
 # out here. Two cars that report each other in the same tick meet once.
-# shortcut: a body rubs along walls without friction (0.05 in the original, 0x56D514), add it if cars slide too far on their roofs.
+# Impacts have no friction in the original either (0x4FC050).
+# shortcut: a body at rest slides without its friction of 0.05 (0x56D514), add it if cars slide too far on their roofs.
 func _stop_at_contacts() -> void:
 	for i: int in range(get_slide_collision_count()):
 		var c: KinematicCollision3D = get_slide_collision(i)

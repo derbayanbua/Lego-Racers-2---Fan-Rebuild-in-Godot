@@ -216,6 +216,7 @@ func load_terrain(id: String) -> Dictionary:
 	if built.get("ok", false):
 		instance.material_override = built.material
 		textured = true
+		preload("res://worlds/ground_cover.gd").add(self, built.material, holes)
 	else:
 		push_warning("Gelaendetexturen %s: %s" % [id, str(built.get("error", ""))])
 		var plain := StandardMaterial3D.new()
@@ -375,6 +376,7 @@ func _build_material(root: String, manifest: Dictionary) -> Dictionary:
 	material.set_shader_parameter("sample_scale", Vector2(_scale.x, _scale.z))
 	material.set_shader_parameter("origin_xz", Vector2(_translation.x, _translation.z))
 	material.set_shader_parameter("uv_repeat", _uv_repeat)
+	preload("res://shared/world_look.gd").ground_parts(material, images, _heights)
 	GraphicsSettings.apply_to_terrain_material(material)
 	return {"ok": true, "error": "", "material": material, "surfaces": images.size()}
 

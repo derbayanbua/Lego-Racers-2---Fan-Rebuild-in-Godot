@@ -238,7 +238,7 @@ func _fall(p: Dictionary, delta: float) -> void:
 		var along: Vector3 = p.velocity + hit.normal * into
 		next = hit.position + hit.normal * PICKUP_HALF.y
 		p.velocity = along.move_toward(Vector3.ZERO, 0.25 * 1.25 * into) + hit.normal * 0.25 * into
-		if hit.normal.y > 0.25 and p.velocity.length() < 1.0:
+		if hit.normal.y > 0.25 and p.velocity.length() < 1.0 or p.lost < LOST_SECONDS - 8.0: # [A] does not slide down a mountain for ever
 			p.erase("velocity")
 	elif next.y < p.home.y - 300.0: # fell out of the world
 		next = p.home

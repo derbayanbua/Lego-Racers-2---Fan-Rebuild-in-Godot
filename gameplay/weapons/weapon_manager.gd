@@ -9,7 +9,7 @@
 # Use, flight and hits follow own notes: a new weapon needs 5 s
 # (or a press of the fire key) until it is ready, holding and letting go of the
 # key steers Nemesis, Slizer, Corkscrew and Thunderball.
-# Rebuild assumptions [A]: the Bloodhound keeps 0.9 above the ground, when the computer lets go of the key,
+# Rebuild assumptions [A]: when the computer lets go of the key,
 # runners neither collect nor fire, sound attenuation.
 extends Node3D
 
@@ -45,6 +45,7 @@ const BLOODHOUND_LIFT: float = 4.5        # [O] DAT_00533570, falls to 0 while i
 const BLOODHOUND_LINE_SECONDS: float = 2.0 # [O] DAT_0053358C, only then it may lock on
 const BLOODHOUND_SECONDS: float = 45.0    # [O] DAT_00533578
 const FLIGHT_SECONDS: float = 5.0         # [O] Corkscrew from the key press, Slizer from the launch
+const DRILL_AHEAD: float = 2.67           # [O] 0x483739, the head in front of the rocket
 const CORKSCREW_BUILD: float = 0.5        # [O] over the car, 2.0 + 0.1 per step up
 const CORKSCREW_RIDE: float = 0.6         # [O] 0x484F07, then the view may ride on it
 const CORKSCREW_SPEED: float = 50.0       # [O] added at the launch, then the speed it settles at
@@ -319,7 +320,7 @@ func _turn_missile(effect: Dictionary, delta: float) -> void:
 	elif int(effect.type) == Types.CORKSCREW and effect.held:
 		effect.visual.scale = Vector3.ONE * maxf(minf(effect.age / CORKSCREW_BUILD, 1.0), 0.01)
 	elif effect.visual.has_node("Drill"):
-		effect.visual.get_node("Drill").rotate_z(delta * TAU / 0.6) # [A] pace
+		effect.visual.get_node("Drill").rotate_z(delta * TAU / 0.6) # [O] 600 degrees a second (0x573AC0)
 
 
 # Sounds the host has played; the names come over the net.
@@ -919,7 +920,10 @@ func _tick_hound(effect: Dictionary, delta: float) -> bool:
 	elif effect.line != null:
 		effect.point = effect.line.nearest_source(at) if int(effect.point) < 0 else effect.line.advance_source(int(effect.point), at)
 		var p: Dictionary = effect.line.source[int(effect.point)]
-		aim = p.position + p.direction * 2.0 + Vector3.UP * 2.0
+		# [O] 0x482E8F: 2 above the line, upright to it, so it also keeps to a wall.
+		var over: Vector3 = effect.get("over", Vector3.UP).slide(p.direction)
+		effect.over = over.normalized() if over.length() > 0.01 else Vector3.UP
+		aim = p.position + (p.direction + effect.over) * 2.0
 	var wanted: Vector3 = (aim - at).normalized()
 	var match_now: float = way.dot(wanted)
 	if match_now < (0.99 if homing else 0.7):
@@ -932,19 +936,16 @@ func _tick_hound(effect: Dictionary, delta: float) -> bool:
 	effect.way = way
 	effect.velocity = way * float(effect.speed)
 	var next: Vector3 = at + effect.velocity * delta
-	if not _wall_ahead(at, next + way * 0.5).is_empty():
+	if not _wall_ahead(at, next + way * 0.5, 1.0).is_empty(): # [O] 0x483460, any ground ends it
 		return false
-	var ground: Dictionary = _ground_below(next)
-	if not ground.is_empty():
-		next.y = maxf(next.y, Vector3(ground.position).y + 0.9)
 	return _fly(effect, next, BLOODHOUND_HIT + BLOODHOUND_AIM_HEIGHT)
 
 
-func _wall_ahead(from: Vector3, to: Vector3) -> Dictionary:
+func _wall_ahead(from: Vector3, to: Vector3, steep: float = 0.6) -> Dictionary:
 	var ray := PhysicsRayQueryParameters3D.create(from, to)
 	ray.exclude = _car_bodies()
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
-	return hit if not hit.is_empty() and Vector3(hit.normal).y < 0.6 else {}
+	return hit if not hit.is_empty() and Vector3(hit.normal).y <= steep else {}
 
 
 func _ground_below(at: Vector3) -> Dictionary:
@@ -1390,6 +1391,7 @@ func _effect_visual(type_id: int) -> Node3D:
 		var drill: Node3D = _load_model("models/GAME_DATA/COMMON/WEAPONS/CORKSCREW/MODELS/CORKSCREW_DRILL.gltf") if type_id == Types.CORKSCREW else null
 		if drill != null:
 			drill.name = "Drill"
+			drill.position.z = -DRILL_AHEAD
 			model.add_child(drill)
 		return model
 	var mesh := MeshInstance3D.new()
@@ -1453,6 +1455,9 @@ func _follow_loops() -> void:
 	for effect: Dictionary in effects:
 		if effect.get("loop") != null and is_instance_valid(effect.loop):
 			effect.loop.global_position = effect.position
+			if int(effect.type) == Types.CORKSCREW: # [O] 0x484ACF, winds up while it is built
+				effect.loop.volume_linear = minf(float(effect.age) + 0.5, 1.0)
+				effect.loop.pitch_scale = maxf(1.5 - float(effect.age), 1.0)
 	for index: int in range(states.size()):
 		if states[index].stealth_loop != null:
 			states[index].stealth_loop.global_position = _pos(index)

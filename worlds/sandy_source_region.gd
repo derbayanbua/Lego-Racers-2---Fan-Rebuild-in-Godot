@@ -8,6 +8,7 @@ const WorldTerrain=preload('res://worlds/world_terrain.gd')
 const LH=preload('res://shared/lh_to_godot.gd')
 var _surface_query=SurfaceQuery.new()
 var _loaded := false
+var holes := PackedByteArray()
 # Coordinates are region-local preview XZ; source translation is already in the vertices.
 # The query takes and returns Godot axes; internally the validated raw grid is
 # sampled (raw z = -Godot z, shared/lh_to_godot.gd).
@@ -140,6 +141,7 @@ func load_region(bundle: String=BASE) -> Dictionary:
  if island:
   var read: Dictionary=WorldTerrain.read_holes(bundle)
   if not read.ok: return _fail(read.error)
+  holes=read.holes
   indices.clear()
   for z in range(depth-1):
    preload("res://ui/loading_screen.gd").tick()
