@@ -398,7 +398,7 @@ func _draw_gates() -> void:
 func _build_environment() -> void:
 	super()
 	var colours: Dictionary = _sky_colors()
-	preload("res://shared/world_look.gd").dress(get_node("Surroundings").environment, get_node("IslandSun"), colours.top, colours.horizon, _view_count())
+	preload("res://shared/world_look.gd").dress(get_node("Surroundings").environment, get_node("IslandSun"), colours.top, colours.horizon, _view_count(), _world_number())
 
 
 func _add_sun() -> void:

@@ -225,12 +225,15 @@ func _host_race() -> void:
 	race.players[0].human = false # the computer drives for the host
 	race.players[0].ai = race._autopilot()
 	var biggest: int = 0
-	var from: Vector3 = race.players[0].vehicle.global_position
+	var last: Vector3 = race.players[0].vehicle.global_position
+	var driven: float = 0.0 # the way, a lap ends where it began
 	var end: int = Time.get_ticks_msec() + 20000 # about a minute of racing
 	while Time.get_ticks_msec() < end:
 		biggest = maxi(biggest, LanSession.pack(["rest", race.weapons.to_row(), race.mobiles.to_row()]).size())
 		await physics_frame
-	_check(race.players[0].vehicle.global_position.distance_to(from) > 50.0, "the race goes on")
+		driven += minf(last.distance_to(race.players[0].vehicle.global_position), 3.0) # being put back is no driving
+		last = race.players[0].vehicle.global_position
+	_check(driven > 50.0, "the race goes on")
 	for i: int in [2, 0, 1]:
 		_finish_race(race, i)
 		await physics_frame

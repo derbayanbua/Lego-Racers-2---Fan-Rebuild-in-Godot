@@ -281,7 +281,7 @@ func _choose_layers() -> void:
 	layers.mask = best
 	preload("res://shared/world_light.gd").set_world(_records, layers)
 	if has_node("Sun"): # a film in a running race uses the race's
-		preload("res://shared/world_look.gd").dress($Surroundings.environment, $Sun, _sky_colours()[0], _sky_colours()[1])
+		preload("res://shared/world_look.gd").dress($Surroundings.environment, $Sun, _sky_colours()[0], _sky_colours()[1], 1, _world_number())
 	if best == _scenery_mask:
 		return
 	_scenery_mask = best

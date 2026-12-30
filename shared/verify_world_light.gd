@@ -39,6 +39,7 @@ func _init() -> void:
 	_check(WorldLight.lights.size() == before, "a black lamp is gone")
 	_ground()
 	_water()
+	_mood()
 	print("WORLD_LIGHT checks=%d failures=%d" % [_checks, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -84,6 +85,31 @@ func _water() -> void:
 					_check(not code.contains("//CONTACT") and not code.contains("//BEHIND") and code.contains("lr2_behind") == (code.contains("hint_depth_texture")), what + " complete")
 					_check(code.contains("ALPHA = ") == plain.contains("ALPHA = ") and (plain.contains("ALPHA = ") or not code.contains("hint_depth_texture")), what + " opaque stays opaque")
 					_check(not look.water(plain, "x/Lava.tga").contains("land_from"), what + " lava")
+	settings._cached = before
+
+
+# Black, white and the order of brightness stay in every mood; Classic has none.
+func _mood() -> void:
+	var settings = load("res://shared/graphics_settings.gd")
+	var look = load("res://shared/world_look.gd")
+	var before: Dictionary = settings._cached
+	for world: int in range(5):
+		_check(look.in_mood(Vector3.ZERO, world).is_zero_approx() and look.in_mood(Vector3.ONE, world).is_equal_approx(Vector3.ONE), "mood %d keeps black and white" % world)
+		var last: float = -1.0
+		var rising: bool = true
+		for i: int in range(65):
+			var c: Vector3 = look.in_mood(Vector3.ONE * (i / 64.0), world)
+			var grey: float = c.dot(Vector3(0.299, 0.587, 0.114))
+			rising = rising and grey > last
+			last = grey
+		_check(rising, "mood %d: brighter stays brighter" % world)
+	for style: int in [0, 1]:
+		settings._cached = settings.sanitize({"style": style, "quality": 0})
+		var surroundings := Environment.new()
+		var sun := DirectionalLight3D.new()
+		look.dress(surroundings, sun, Color.WHITE, Color.WHITE, 1, 3)
+		_check((surroundings.adjustment_color_correction != null) == (style == 1), "mood style %d" % style)
+		sun.free()
 	settings._cached = before
 
 

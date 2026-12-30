@@ -297,6 +297,48 @@ static func water(code: String, picture: String = "") -> String:
 		.replace("void vertex() {", head).replace(" + shine", "").replace(out, block)
 
 
+# Mood of each world, numbers 0..4 (rebuild, not original): middle tones brighter,
+# contrast, stronger pale colours, tint of the shade, tint of the bright parts.
+const MOODS := [
+	[1.05, 0.22, 0.00, Vector3(-0.015, -0.005, 0.040), Vector3(0.045, -0.012, 0.010)], # Sandy Bay: warm sun
+	[1.00, 0.25, 0.16, Vector3(-0.030, 0.005, 0.060), Vector3(0.012, 0.006, -0.006)], # Arctic: blue shade, clean snow
+	[1.18, 0.30, 0.14, Vector3(-0.015, 0.010, 0.035), Vector3(0.035, 0.012, -0.030)], # Dino Island: evening light
+	[1.12, 0.34, 0.06, Vector3(-0.020, 0.000, 0.060), Vector3(0.025, 0.025, -0.010)], # Mars: cool shade, orange light
+	[1.06, 0.22, 0.00, Vector3(0.030, -0.018, 0.030), Vector3(0.010, 0.010, 0.000)], # Xalax: violet shade, clear light
+]
+const MOOD_SIDE: int = 32
+static var _moods: Dictionary = {} # world -> ImageTexture3D
+
+
+# One screen colour in the mood of a world. Black and white stay what they are.
+static func in_mood(colour: Vector3, world: int) -> Vector3:
+	var mood: Array = MOODS[world]
+	var c := Vector3(pow(colour.x, 1.0 / mood[0]), pow(colour.y, 1.0 / mood[0]), pow(colour.z, 1.0 / mood[0]))
+	c = c.lerp(c * c * (Vector3.ONE * 3.0 - c * 2.0), mood[1])
+	var grey: float = c.dot(Vector3(0.299, 0.587, 0.114))
+	var strong: float = c[c.max_axis_index()] - c[c.min_axis_index()]
+	c = Vector3.ONE * grey + (c - Vector3.ONE * grey) * (1.0 + mood[2] * (1.0 - strong))
+	c += mood[3] * 6.75 * grey * (1.0 - grey) * (1.0 - grey) + mood[4] * 6.75 * grey * grey * (1.0 - grey)
+	return c.clamp(Vector3.ZERO, Vector3.ONE)
+
+
+static func _mood(world: int) -> ImageTexture3D:
+	if not _moods.has(world):
+		var layers: Array[Image] = []
+		# The engine looks up without half a pixel, so the outer ones stand for 0 and 1.
+		var step := func(i: int) -> float: return 0.0 if i == 0 else 1.0 if i == MOOD_SIDE - 1 else (i + 0.5) / MOOD_SIDE
+		for b: int in range(MOOD_SIDE):
+			var image := Image.create(MOOD_SIDE, MOOD_SIDE, false, Image.FORMAT_RGBAH)
+			for g: int in range(MOOD_SIDE):
+				for r: int in range(MOOD_SIDE):
+					var c: Vector3 = in_mood(Vector3(step.call(r), step.call(g), step.call(b)), world)
+					image.set_pixel(r, g, Color(c.x, c.y, c.z))
+			layers.append(image)
+		_moods[world] = ImageTexture3D.new()
+		_moods[world].create(Image.FORMAT_RGBAH, MOOD_SIDE, MOOD_SIDE, MOOD_SIDE, false, layers)
+	return _moods[world]
+
+
 const VIEW := Vector2i(96, 48)
 
 
@@ -359,8 +401,9 @@ static func tone(settings: Environment, sky_box: Node3D) -> void:
 		settings.sky.sky_material = look
 
 
-# Sun and surroundings of a world; views = pictures drawn at the same time.
-static func dress(settings: Environment, sun: DirectionalLight3D, sky_top: Color, horizon: Color, views: int = 1) -> void:
+# Sun and surroundings of a world; views = pictures drawn at the same time,
+# world = number for the mood of its colours, -1 without.
+static func dress(settings: Environment, sun: DirectionalLight3D, sky_top: Color, horizon: Color, views: int = 1, world: int = -1) -> void:
 	if not GraphicsSettings.improved():
 		return
 	var quality: int = int(GraphicsSettings.current().quality)
@@ -376,6 +419,8 @@ static func dress(settings: Environment, sun: DirectionalLight3D, sky_top: Color
 	settings.tonemap_mode = Environment.TONE_MAPPER_LINEAR # keeps the colours of the original pictures
 	settings.adjustment_enabled = true
 	settings.adjustment_saturation = 1.05
+	if world >= 0:
+		settings.adjustment_color_correction = _mood(world)
 	sun.visible = not main.is_empty()
 	if sun.visible:
 		var way: Vector3 = main.at

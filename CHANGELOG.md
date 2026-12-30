@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.3 (30.12.2026)
+
+**DE**
+- **Eigene Farbstimmung je Welt („Modified“, alle Grafikstufen):** mehr Kontrast und klarere Farben. Dino Island ist nicht
+  mehr so dunkel, die Arktis hat blaue Schatten und sauberen Schnee, der Mars leuchtet mehr, Xalax wird violetter und
+  Sandy Bay etwas wärmer.
+- „Classic“ behält die ursprünglichen Farben.
+
+**EN**
+- **Every world has its own mood of colours ("Modified", all graphics levels):** more contrast and clearer colours. Dino
+  Island is no longer so dark, the Arctic has blue shade and clean snow, Mars glows more, Xalax gets more violet and Sandy
+  Bay a little warmer.
+- "Classic" keeps the original colours.
+
 ## 1.3.2 (30.12.2026)
 
 **DE**
