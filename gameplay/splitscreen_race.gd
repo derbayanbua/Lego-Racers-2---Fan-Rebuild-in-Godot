@@ -713,7 +713,7 @@ func _physics_process(delta: float) -> void:
 			player.asked_driver = true
 			player.ai = _autopilot() if hud_kind() in ["race", "time"] else null
 		racing = racing or player.finished and player.ai != null # the computer drives on (0x449640)
-		vehicle.set_race_frozen(not racing)
+		vehicle.set_race_frozen(not racing or player.get("held", false))
 		if player.human and not player.finished and not is_demo():
 			player.look_back = _action_down(index, "drop")
 			if racing:

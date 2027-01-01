@@ -13,6 +13,7 @@ var _root: String = ""
 var _current: String = ""
 var _next: String = ""
 var volume: float = 0.8
+var _ducked: float = 0.0
 
 
 func _ready() -> void:
@@ -46,6 +47,26 @@ func play_race(world: String, boss: bool = false, bonus: bool = false) -> void:
 		_play(w + "_1", w + "_2")
 
 
+# A fanfare sounds: the music steps back to 0.11 until it is over (0x44ABD0).
+func duck(seconds: float) -> void:
+	_ducked = maxf(_ducked, seconds)
+	_set_volume()
+
+
+func _process(delta: float) -> void:
+	if _ducked > 0.0:
+		_ducked -= delta
+		if _ducked <= 0.0:
+			_set_volume()
+
+
+func _set_volume() -> void:
+	var loud: float = linear_to_db(maxf(volume, 0.0001))
+	if _ducked > 0.0: # the option's volume counts in the original's 0.11
+		loud = minf(loud, linear_to_db(0.11) - AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")))
+	_player.volume_db = loud
+
+
 func stop() -> void:
 	_current = ""
 	_next = ""
@@ -64,7 +85,7 @@ func _play(first: String, then_loop: String) -> void:
 	if then_loop.is_empty():
 		_loop(stream)
 	_player.stream = stream
-	_player.volume_db = linear_to_db(maxf(volume, 0.0001))
+	_set_volume()
 	_player.play()
 
 

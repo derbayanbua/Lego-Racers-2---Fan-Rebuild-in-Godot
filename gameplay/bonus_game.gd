@@ -1,7 +1,7 @@
 # Bonus game (mode 4, own notes §2 and §4a), values only.
 # Original: a collect game with a counter "collected / target" (HUD 16
 # places), win flag +0x5C, running time measured (best time index
-# 50 + world*2 + variant), 3.0 s after the end the result menu; a won game in
+# 50 + world*2 + variant), 5 s after the end the result menu; a won game in
 # the adventure offers the award choice once per world and variant.
 # Pickups: the world's cBonusPickup records of the "Bonus" layers, ten per
 # world; in Xalax they fly on splines. Sandy Bay has none and plays
@@ -13,12 +13,13 @@
 # take weight off the car: with five it rises, after 1 s a line says so
 # (BONUS_ARC1, 0x4959B4), and after 8.5 s all fall out.
 # A lost part flies off as a body and can be taken again after 2 s (0x496403).
+# The car stands until a button is pressed (0x497300), and again at the end.
 extends Node3D
 
 const WorldCache = preload("res://assets/world_cache_root.gd")
 const LH = preload("res://shared/lh_to_godot.gd")
 const PICKUP_HALF := Vector3(1.2, 1.2, 1.2) # COLD box of plasball.md2, taken by contact
-const END_DELAY: float = 3.0       # FUN_00497A50
+const END_DELAY: float = 5.0       # 0x53455C, the car stands and a line blinks (0x4978B0)
 # World -> [easy, hard], each [target, seconds] (world classes 0x4985E0 Sandy,
 # 0x495680 Arctic, 0x495480 Dino, 0x498420 Mars, 0x4982C0 Xalax).
 const RULES := {"sandy": [[3, 300.0], [5, 240.0]], "arctic": [[8, 360.0], [8, 300.0]], "dino": [[6, 330.0], [8, 270.0]],
@@ -42,7 +43,9 @@ var pickups: Array = []     # {position, node, taken}
 var collected: int = 0      # delivered
 var carried: Array = []     # pickups on the car
 var goal := Vector3.INF
-var _deliver_time: float = 0.0
+var _deliver_left: float = 0.0
+var _flying: Array = []     # parts on their way to the goal
+var _bob: float = 0.0
 var _full_time: float = 0.0
 var _balloons: bool = false
 var _model: Node3D = null
@@ -55,6 +58,9 @@ var finished: bool = false
 var note: String = "" # spoken line
 var speaker: String = "SPARKY"
 var action_down: bool = false # the player's action button, set before tick(
+var any_key: bool = false     # any button at all, set before tick(
+var waiting: bool = true      # for a button; the clock does not run yet
+var _let_go: bool = false
 var _texts = Assets.new()
 var _end_left: float = -1.0
 var warned: int = 0          # warnings so far
@@ -136,6 +142,11 @@ func _marker() -> Node3D:
 
 # Counts down; false while the game does not run (over or finished).
 func _clock(delta: float) -> bool:
+	if waiting:
+		note = _texts.text("NPC_PV_BNUS")
+		waiting = not (_let_go and any_key)
+		_let_go = _let_go or not any_key
+		return false
 	if finished:
 		return false
 	if _end_left >= 0.0:
@@ -159,6 +170,18 @@ func _end(success: bool) -> void:
 	_end_left = END_DELAY
 
 
+# The car stands still before the start and after the end.
+func holds_car() -> bool:
+	return waiting or finished or _end_left >= 0.0
+
+
+# The blinking line of the end, "" while it is dark.
+func end_key() -> String:
+	if _end_left <= 0.0 or int((END_DELAY - _end_left) * 3.0) % 2 == 0:
+		return ""
+	return "HUD_EOR3" if won else "HUD_EOR5"
+
+
 # What the map shows besides the cars.
 func marks() -> Array:
 	return pickups.filter(func(p): return not p.taken).map(func(p): return p.position) + ([] if carried.is_empty() else [goal])
@@ -166,6 +189,7 @@ func marks() -> Array:
 
 func tick(delta: float, car: Node3D) -> void:
 	halo.tick(delta)
+	_move_parts(delta)
 	if not _clock(delta):
 		car.gravity_factor = 1.0
 		return
@@ -180,7 +204,6 @@ func tick(delta: float, car: Node3D) -> void:
 			continue
 		if p.link != null:
 			p.position = p.link.step(delta).origin
-			p.node.global_position = p.position
 		p.node.rotate_y(delta)
 		if carried.size() < MAX_CARRIED and car.touches(p.position, PICKUP_HALF):
 			p.taken = true
@@ -188,10 +211,13 @@ func tick(delta: float, car: Node3D) -> void:
 			p.node.visible = false
 			carried.append(p)
 	if not carried.is_empty() and car_position.distance_squared_to(goal) < DELIVER_SQUARED:
-		_deliver_time += delta
-		if _deliver_time >= DELIVER_SECONDS:
-			_deliver_time = 0.0
-			carried.pop_back()
+		_deliver_left -= delta
+		if _deliver_left < 0.0:
+			_deliver_left = DELIVER_SECONDS
+			var part: Dictionary = carried.pop_back()
+			part.merge({"from": car_position + Vector3.UP * 2.0, "flown": 0.0}, true)
+			part.node.visible = true
+			_flying.append(part)
 			collected += 1
 			_sound(SCORE_SOUND)
 	_full_time = _full_time + delta if _balloons and carried.size() == MAX_CARRIED else 0.0
@@ -202,6 +228,23 @@ func tick(delta: float, car: Node3D) -> void:
 		car.gravity_factor = BALLOON_GRAVITY[carried.size()]
 	if collected >= target:
 		_end(true)
+
+
+# Waiting parts bob (0x495EF0); delivered ones fly to the goal in a second and
+# burst into sparks (0x495FF0).
+func _move_parts(delta: float) -> void:
+	_bob = fmod(_bob + delta, 0.75)
+	for p: Dictionary in pickups:
+		if not p.taken:
+			p.node.global_position = p.position + Vector3.UP * (0.0 if p.has("velocity") else 0.2 * sin(TAU * _bob / 0.75))
+	for p: Dictionary in _flying:
+		p.flown += delta
+		p.position = p.from.lerp(goal + Vector3.UP * 6.0, minf(p.flown, 1.0)) + Vector3.UP * 3.0 * sin(PI * minf(p.flown, 1.0))
+		p.node.global_position = p.position
+		if p.flown > 1.0:
+			p.node.visible = false
+			halo.sparks(p.position, 80, 0.75, Color8(255, 255, 0))
+	_flying = _flying.filter(func(p): return p.flown <= 1.0)
 
 
 func _touches_car(car: Node3D) -> bool:
@@ -259,6 +302,10 @@ func _sound(file: String) -> void:
 		_players[file].stream = AudioStreamWAV.load_from_file(path)
 		add_child(_players[file])
 	_players[file].play()
+
+
+func hint() -> String:
+	return ""
 
 
 func hud_text() -> String:

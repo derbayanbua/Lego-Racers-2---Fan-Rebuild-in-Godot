@@ -63,6 +63,7 @@ func _build_track() -> Dictionary:
 	if arrival.is_empty():
 		return {"ok": false, "error": "Startplatz im Foyer fehlt"}
 	var centre := _vec(arrival.position)
+	_open_barrier(objects.data)
 	var scenery: Dictionary = WorldScenery.build(region, objects.data, "", centre, FOYER_RADIUS, _spinner_records())
 	scenery_placed = int(scenery.get("placed", 0))
 	var found: Dictionary = _read_gates()
@@ -92,6 +93,21 @@ func _build_track() -> Dictionary:
 	return {"ok": true, "error": "", "world": world_id, "foyer": true, "gates": gates.size(),
 		"start_slots": start_poses.size(), "scenery_placed": scenery_placed, "terrain_textured": terrain_textured,
 		"terrain_vertices": int(terrain.get("vertices", 0)), "original": true}
+
+
+# What stands before the gate of the boss until he waits for the player; on
+# Dino Island the same bridge lies down instead (0x43B070).
+func _open_barrier(data: Dictionary) -> void:
+	var gone: String = "boss_barrier" if _boss_open() else "boss_barrier2"
+	data.placements = data.get("placements", []).filter(func(p): return str(p.get("name", "")).to_lower() != gone)
+
+
+# Adventure (own notes §6.3): the boss gate (track 5) opens only after all four
+# tracks of this world are won. Without a stored progress the rebuild keeps
+# every gate open (same rule as the world choice in ui/original_menu.gd).
+func _boss_open() -> bool:
+	var progress = preload("res://progression/game_progress.gd").new()
+	return not progress.load_file() or progress.track_unlocked(_world_number(), 5)
 
 
 # The place with the number of the way the player comes from (0x43A480 state 0).
@@ -219,13 +235,8 @@ func _can_explore() -> bool:
 func enter_gate(track: int) -> Dictionary:
 	if _handed_off:
 		return {"ok": false, "error": "already leaving"}
-	# Adventure (own notes §6.3): the boss gate (track 5) opens only after all four
-	# tracks of this world are won. Without a stored progress the rebuild keeps
-	# every gate open (same rule as the world choice in ui/original_menu.gd).
-	if track == 5:
-		var progress = preload("res://progression/game_progress.gd").new()
-		if progress.load_file() and not progress.track_unlocked(_world_number(), 5):
-			return {"ok": false, "error": "boss gate locked", "locked": true}
+	if track == 5 and not _boss_open():
+		return {"ok": false, "error": "boss gate locked", "locked": true}
 	_handed_off = true
 	ready_for_race = false
 	launched = {"track": track}

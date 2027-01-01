@@ -52,11 +52,27 @@ func run() -> void:
 	quit(1 if failed else 0)
 
 
+func _barriers(node) -> Array:
+	var names: Array = node._load_world_objects().data.placements.map(func(p): return str(p.get("name", "")).to_lower())
+	var data: Dictionary = {"placements": names.filter(func(n): return n.begins_with("boss_barrier")).map(func(n): return {"name": n})}
+	node._open_barrier(data)
+	return data.placements.map(func(p): return p.name)
+
+
 func _check_world(world: String) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(preload("res://progression/game_progress.gd").new().path))
 	var node = await _start(FOYER, {"humans": 1, "ai": 0, "world": world})
 	check(node.ready_for_race, "%s foyer starts: %s" % [world, node.startup_error])
 	if not node.ready_for_race:
 		node.queue_free(); await process_frame; return
+	# No stored progress: the boss is open, his barrier is gone (Dino's bridge lies down).
+	check(_barriers(node) == (["boss_barrier2"] if world == "dino" else []), "%s: way to the boss open: %s" % [world, _barriers(node)])
+	var locked := {"placements": [{"name": "boss_barrier"}, {"name": "boss_barrier2"}, {"name": "x"}]}
+	var progress = preload("res://progression/game_progress.gd").new()
+	progress.save()
+	node._open_barrier(locked)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(progress.path))
+	check(locked.placements.map(func(p): return p.name) == ["boss_barrier", "x"], "%s: barrier up before four wins: %s" % [world, locked])
 	var tracks: Array = []
 	for gate: Dictionary in node.gates:
 		tracks.append(int(gate.track))

@@ -55,10 +55,13 @@ func run() -> void:
 	var race = await _start({"humans": 1, "ai": 0, "laps": 999, "track": 1, "time_attack": true})
 	_check(race.race_laps == 999 and race.hud_record().is_empty(), "no last lap, no record yet")
 	var records: Array = []
+	_check(race.ghost != null and race.ghost.get_child_count() > 3 and not race.ghost.visible, "no ghost in the first lap")
+	var ghosts: Array = []
 	for wait: int in [20, 30, 10]: # good, slower, best
 		await _lap(race, wait)
 		for _i: int in range(3):
 			await physics_frame
+		ghosts.append([race.ghost.visible, snappedf(race.ghost._length, 0.01)])
 		records.append([race.hud_record().get("time", 0.0), race.new_record_left > 0.0])
 		for _i: int in range(240):
 			await physics_frame
@@ -66,6 +69,21 @@ func run() -> void:
 	_check(laps.size() == 3 and not race.players[0].finished and not race._result_shown, "three laps and still driving")
 	_check(is_equal_approx(records[0][0], laps[0]) and records[0][1], "the first lap is a record: %s" % [records])
 	_check(is_equal_approx(records[1][0], minf(laps[0], laps[1])) and is_equal_approx(records[2][0], laps.min()), "only a faster lap replaces it: %s of %s" % [records, laps])
+	_check(range(3).all(func(i): return ghosts[i][0] and absf(ghosts[i][1] - laps.slice(0, i + 1).min()) < 0.1), "the ghost drives the fastest lap: %s of %s" % [ghosts, laps])
+	var car: Node3D = race.players[0].vehicle
+	var from := Vector3(5, 6, 7)
+	var ghost = race.ghost
+	ghost.lap(car, false)
+	for i: int in range(31):
+		car.global_position = from + Vector3(i, 0, 0)
+		ghost.step(car, 1.0 / 30.0)
+	ghost.lap(car, true)
+	for _i: int in range(15):
+		ghost.step(car, 1.0 / 30.0)
+	_check(ghost.visible and ghost.global_position.distance_to(from + Vector3(15, 0, 0)) < 0.1, "half a second later it is where the car was: %s" % ghost.global_position)
+	for _i: int in range(17):
+		ghost.step(car, 1.0 / 30.0)
+	_check(not ghost.visible, "gone after its lap")
 	_check(race.new_record_left <= 0.0, "the message goes after 3.83 s")
 	saved.load_file()
 	_check(is_equal_approx(float(saved.best_time(0, 1, "time_attack").time), laps.min()), "stored at once")

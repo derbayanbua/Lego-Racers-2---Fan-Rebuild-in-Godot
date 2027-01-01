@@ -124,9 +124,13 @@ func play(file: String, at: Vector3, volume: float = 1.0) -> void:
 	player.play()
 
 
-# One sound for everybody (signals and fanfares).
+# One sound for everybody (signals and fanfares). Seconds the music steps back for a fanfare.
+const FANFARES := {"FANFARE/FF_FLAP": 1.4, "FANFARE/FF_WIN": 3.9, "FANFARE/FF_LOSE": 3.6, "FANFARE/FF_GOLD": 5.0, "FANFARE/FF_CARBO": 2.55}
 func announce(file: String, volume: float = 1.0) -> void:
 	played.append(file)
+	var music: Node = get_node_or_null("/root/Music")
+	if music != null and FANFARES.has(file):
+		music.duck(FANFARES[file])
 	var stream: AudioStreamWAV = _stream(file, false)
 	if stream == null:
 		return

@@ -1050,6 +1050,9 @@ func restart_race() -> Dictionary:
 		bonus = null
 	_bonus_recorded = false
 	_laps_recorded = 0
+	if ghost != null: # [A] a new start forgets the laps before
+		ghost.free()
+		ghost = null
 	new_record_left = 0.0
 	_challenge_recorded = false
 	_film_shown = false
@@ -1166,9 +1169,17 @@ func _battle_league_tick(delta: float) -> void:
 	# Time attack (mode 5) never ends by itself; every lap may be the new record (0x40BE19).
 	new_record_left -= delta
 	if bool(_race_config.get("time_attack", false)) and not players.is_empty():
-		var laps: Array = players[0].race.snapshot().lap_times_seconds
+		var state: Dictionary = players[0].race.snapshot()
+		var laps: Array = state.lap_times_seconds
+		if ghost == null and state.phase == "racing":
+			ghost = preload("res://gameplay/ghost_car.gd").new()
+			add_child(ghost)
+			ghost.setup(players[0].vehicle)
+		if ghost != null and replay.time < 0.0:
+			ghost.step(players[0].vehicle, delta)
 		if laps.size() > _laps_recorded:
 			_laps_recorded = laps.size()
+			ghost.lap(players[0].vehicle, laps.back() <= laps.min())
 			var progress = preload("res://progression/game_progress.gd").new()
 			progress.load_file()
 			if progress.submit_time(_world_number(), track_number, "time_attack", float(laps.back()), players[0].name):
@@ -1305,12 +1316,14 @@ func _bonus_tick(delta: float) -> void:
 	if players[0].race.snapshot().phase != "racing":
 		return
 	bonus.action_down = _action_down(0, "fire")
+	bonus.any_key = Input.is_anything_pressed()
 	bonus.tick(delta, players[0].vehicle)
+	players[0].held = bonus.holds_car()
 	for player: Dictionary in players:
 		if not player.human:
 			player.ai.watch(player.vehicle, players[0].vehicle.global_position, delta)
 	if players[0].get("banner") != null:
-		players[0].banner.text = bonus.hud_text()
+		players[0].banner.text = bonus.hint() if RaceHud.available() else bonus.hud_text() # the display has the counter
 		players[0].banner.vertical_alignment = VERTICAL_ALIGNMENT_TOP # it stays, so off the car
 	var said: String = "" if bonus.finished else bonus.note
 	if said != _bonus_said:
@@ -1705,6 +1718,7 @@ func hud_record() -> Dictionary:
 
 
 var _record: Dictionary = {}
+var ghost = null # ghost_car.gd of a time attack
 
 
 # In a battle the arrow shows the only opponent, never one of several (0x4305A0).

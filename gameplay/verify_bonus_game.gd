@@ -1,5 +1,5 @@
 # Bonus games. Arctic (adventure): eight of ten pickups carried to the target
-# within 360 s -> won, 3 s later finished, award choice due once, award stored. Xalax: flying pickups on
+# within 360 s -> won, 5 s later finished, award choice due once, award stored. Xalax: flying pickups on
 # the terrain of track 5, time over -> lost. Sandy Bay: the taxi.
 extends SceneTree
 
@@ -23,7 +23,14 @@ func _start(config: Dictionary):
 	while (not race.ready_for_race or race.players.is_empty() or race.players[0].race.snapshot().phase != "racing") and waited < 1500:
 		await physics_frame
 		waited += 1
-	await physics_frame
+	await _ticks(30)
+	var full: float = race.bonus.time_left
+	_check(race.bonus.waiting and race.players[0].vehicle.is_race_frozen() and race.bonus.note.length() > 10, "%s: waits for a button" % config.world)
+	_fire(true)
+	await _ticks(3)
+	_fire(false)
+	await _ticks(3)
+	_check(not race.bonus.waiting and not race.players[0].vehicle.is_race_frozen() and race.bonus.time_left < full and race.bonus.time_left > full - 0.2, "%s: starts with the button" % config.world)
 	return race
 
 
@@ -45,7 +52,12 @@ func _xalax() -> void:
 	await _ticks(2)
 	_check(race.bonus.warned == 4 and race.bonus._players.has(race.bonus.WARN_SOUND), "warnings at 30, 25, 20 and 15 s")
 	race.bonus.time_left = 0.05
-	await _ticks(200)
+	var keys := {}
+	for _i: int in range(60):
+		await physics_frame
+		keys[race.bonus.end_key()] = true
+	_check(keys.size() == 2 and keys.has("HUD_EOR5") and race.players[0].vehicle.is_race_frozen(), "out of time blinks, the car stands: %s" % [keys])
+	await _ticks(260)
 	_check(race.bonus.warned == 20, "all warnings up to 0 s")
 	_check(race.bonus.finished and not race.bonus.won and race.films_after() == ["bonus_lose"], "time over -> lost")
 	race.free()
@@ -75,7 +87,7 @@ func _taxi() -> void:
 		await _ticks(190)
 		_check(game.collected == ride + 1 and game.riding == -1, "delivered")
 	_check(game.won, "three rides -> won")
-	await _ticks(200)
+	await _ticks(320)
 	_check(race._everyone_home() and race._award_due() and race.films_after() == ["bonus_win"], "award and film")
 	race.return_to_main_menu()
 	var next: Dictionary = root.get_meta(&"lr2_race_config")
@@ -176,10 +188,11 @@ func _initialize() -> void:
 		await _ticks(135)
 	_check(game.warned == 0 and game._players.size() == 2, "Arctic: no warnings, sounds for delivering and losing")
 	_check(game.collected == 8 and game.won, "eight delivered -> won (%d)" % game.collected)
-	_check(race.players[0].banner.text.begins_with("8 / 8   5:") and not race.players[0].hud.text.contains("Runde"), "HUD counter and clock, no laps")
-	for i in range(200):
+	_check(game.hud_text().begins_with("8 / 8   5:") and race.players[0].banner.text == "" and not race.players[0].hud.text.contains("Runde"), "HUD counter and clock, no laps")
+	_check(game.halo.kinds().has("sparks") and not game.finished, "parts burst at the goal")
+	for i in range(320):
 		await physics_frame
-	_check(race.bonus.finished and race._everyone_home(), "finished 3 s after the last pickup")
+	_check(race.bonus.finished and race._everyone_home(), "finished 5 s after the last pickup")
 	_check(race._result_heading() == "END_OF_BNUS", "result heading")
 	_check(race._award_due(), "award choice due after an adventure win")
 	race._on_award("shield")

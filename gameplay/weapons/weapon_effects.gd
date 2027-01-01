@@ -783,35 +783,44 @@ func _step_blast(item: Dictionary, _delta: float) -> bool:
 
 # ---------------------------------------------------------------- ice spike
 
-# 16 crystals of 2.4 round the foot, trembling while they grow (00485D40, 00486080).
-func ice(effect: Dictionary) -> void:
-	_item("ice", [_many(_square(2.4), _material("icecrystal", 1, 1), 16, true)], _step_ice, {"effect": effect})
-
-
-func _step_ice(item: Dictionary, _delta: float) -> bool:
-	var effect: Dictionary = item.effect
-	if effect.get("ended", false):
-		return false
-	var mm: MultiMesh = item.nodes[0].multimesh
-	var jolt: float = 0.05 if item.age < 0.5 else 0.0
+# A broken spike: 16 splinters from its tip to its foot fly apart, turn, fall
+# and fade (0x486700, 0x486080).
+func shatter(at: Vector3) -> void:
+	var tip := Vector3(0.0, 5.0, 0.0)
+	var pieces: Array = []
 	for i: int in range(16):
-		var round := Vector3(cos(TAU * i / 16.0), 0.0, sin(TAU * i / 16.0)) * 5.0 * float(effect.size)
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, effect.position + round + Vector3(randf_range(-jolt, jolt), randf_range(-jolt, jolt), randf_range(-jolt, jolt))))
-		mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-		mm.set_instance_color(i, Color.WHITE)
-	return true
+		var corners: Array = [Vector3(2.4, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0) - tip, Vector3.ZERO, Vector3(2.4, 0.0, 0.0).rotated(Vector3.UP, TAU * (i + 1) / 16.0) - tip]
+		pieces.append({"at": at + tip, "corners": corners.map(func(c): return c + _jolt(0.2)), "way": _jolt(3.0), "turn": randf_range(-0.08, 0.08) * STEP_RATE})
+	var quads := Quads.new()
+	_item("shatter", [_instance(quads.mesh, _material("icecrystal", 1))], _step_shatter, {"pieces": pieces, "quads": quads})
+
+
+func _step_shatter(item: Dictionary, delta: float) -> bool:
+	var light: Color = _grey(minf(2.0 - item.age, 1.0))
+	for p: Dictionary in item.pieces:
+		p.at += p.way * delta
+		p.way.y -= gravity * delta
+		p.corners = p.corners.map(func(c): return c.rotated(Vector3.RIGHT, p.turn * delta))
+		var c: Array = p.corners.map(func(c): return p.at + c)
+		item.quads.add(c[0], c[1], c[2], c[2], Rect2(1, 1, -1, -1), light, light, light, light)
+	item.quads.commit()
+	return item.age < 1.4
+
+
+static func _jolt(most: float) -> Vector3:
+	return Vector3(randf_range(-most, most), randf_range(-most, most), randf_range(-most, most))
 
 
 # ---------------------------------------------------------------- shield
 
-# time_left tells the rest of the 2.5 s.
+# time_left tells the rest of the 2.5 s, 5 s for a driver on foot (0x451440).
 func shield(car: Node3D, time_left: Callable) -> void:
 	var overlay := _material("shield", 1, 6)
 	var meshes: Array = car.find_children("*", "MeshInstance3D", true, false).filter(
 		func(mesh: MeshInstance3D) -> bool: return mesh.material_overlay == null)
 	for mesh: MeshInstance3D in meshes:
 		mesh.material_overlay = overlay
-	_item("shield", [], _step_shield, {"overlay": overlay, "left": time_left, "undo": func() -> void:
+	_item("shield", [], _step_shield, {"overlay": overlay, "left": time_left, "seconds": 5.0 if car.get(&"on_foot") == true else 2.5, "undo": func() -> void:
 		for mesh: Variant in meshes:
 			if is_instance_valid(mesh) and mesh.material_overlay == overlay:
 				mesh.material_overlay = null})
@@ -819,7 +828,7 @@ func shield(car: Node3D, time_left: Callable) -> void:
 
 func _step_shield(item: Dictionary, _delta: float) -> bool:
 	var left: float = item.left.call()
-	var light: float = maxf(1.0 - (2.5 - left) * 5.0, (0.5 - left) / 0.5)
+	var light: float = maxf(1.0 - (item.seconds - left) * 5.0, 1.0 - left / (item.seconds - 2.0))
 	item.overlay.set_shader_parameter("tint", _grey(clampf(light, 0.0, 1.0)))
 	return left > 0.0
 

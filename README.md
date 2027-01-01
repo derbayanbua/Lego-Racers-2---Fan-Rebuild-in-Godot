@@ -58,7 +58,7 @@ Unter **Optionen → Spielversion** wählst du, wie du spielen willst:
 
 - **Abenteuer** von Sandy Bay über Dino Island, Mars und Arctic bis Xalax, mit Herausforderern, Bossen, Filmen und Abspann
 - **Welten frei erkunden:** goldene Steine, Bonusspiele, Leute ansprechen, Sprungpunkte
-- **Alle 23 Strecken**, Einzelrennen, Zeitrennen mit Bestzeiten, Liga und Kampf
+- **Alle 23 Strecken**, Einzelrennen, Zeitrennen mit Bestzeiten und Geisterauto, Liga und Kampf
 - **Splitscreen** für 1 bis 4 Spieler
 - **Netzwerkspiel (LAN)** für 2 bis 4 Rechner: Einzelrennen, Liga und Kampf. Im Modus „Modified“ unter „Netzwerk“: einer wählt
   „Host“, die anderen treten bei. Beim ersten Mal fragt die Windows-Firewall; für private Netzwerke zulassen (UDP 24610 und 24611).
@@ -162,7 +162,7 @@ Under **Options → Spielversion** (game version) you choose how to play:
 
 - **Adventure** from Sandy Bay through Dino Island, Mars and Arctic to Xalax, with challengers, bosses, films and credits
 - **Explore the worlds freely:** golden bricks, bonus games, people to talk to, jump points
-- **All 23 tracks**, single races, time attack with best times, league and battle
+- **All 23 tracks**, single races, time attack with best times and ghost car, league and battle
 - **Splitscreen** for 1 to 4 players
 - **Network game (LAN)** for 2 to 4 computers: single race, league and battle. In "Modified" mode under "Network": one chooses
   "Host", the others join. The Windows firewall asks the first time; allow it for private networks (UDP 24610 and 24611).

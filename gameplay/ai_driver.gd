@@ -340,9 +340,12 @@ func _compute_source(vehicle: CharacterBody3D, position: Vector3, speed: float, 
 		_returning = false
 	_avoid_left -= delta
 	_react_left -= delta
-	if _react_left <= 0.0 and boss.is_empty() and not guard:
+	if _react_left <= 0.0 and not guard:
 		_react_left += REACT_SECONDS
-		_react(vehicle, position, speed, heading)
+		if boss.is_empty():
+			_react(vehicle, position, speed, heading)
+		else:
+			_react_on_foot(vehicle, position, speed, heading)
 	elif wanted != Vector3.INF:
 		_aim_at_pickup(vehicle, position)
 	if chase_target != null:
@@ -440,6 +443,22 @@ func _react(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: 
 				return
 
 
+# The walking bosses (0x454070, 0x45A740) only know the next gate, which they
+# turn to by up to 45 degrees when they would miss it (0x4544A0), and loose things.
+func _react_on_foot(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: Vector3) -> void:
+	var miss: float = minf(_gate_miss(vehicle, position), 1.0)
+	if miss >= 0.8:
+		var side: float = signf((gate.position - position).dot(vehicle.global_basis.x))
+		_avoid_now = {"heading": (-vehicle.global_basis.z).rotated(vehicle.global_basis.y, -side * deg_to_rad(45.0 * miss)),
+			"raw": 0 if speed > 20.0 and miss > 0.9 else 4}
+		_avoid_left = AVOID_SECONDS
+		return
+	for thing: Dictionary in obstacles:
+		if not thing.weapon and thing.position.distance_squared_to(position) < GATE_SQUARED \
+				and _avoid(vehicle, position, speed, heading, thing.position, thing.size, 5.0, 30.0):
+			return
+
+
 # How far the way passes an object, as a share of half of both sizes (FUN_004b7250);
 # from 1 on it misses, also when the object lies behind. The size of a model is
 # the distance of its farthest point from its origin (0x4A30E0).
@@ -453,13 +472,13 @@ func _miss(vehicle: CharacterBody3D, way: Vector3, size: float) -> float:
 # Steering away (FUN_00457ab0): from own speed 10, nearness n = 1 - miss, line
 # heading turned away by (0.5 + 0.5 n) * 50 deg; above 35: n > 0.5 gas off,
 # n > 0.8 brake.
-func _avoid(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: Vector3, at: Vector3, size: float) -> bool:
+func _avoid(vehicle: CharacterBody3D, position: Vector3, speed: float, heading: Vector3, at: Vector3, size: float, slowest: float = 10.0, fast: float = 35.0) -> bool:
 	var near: float = 1.0 - _miss(vehicle, at - position, size)
-	if speed < 10.0 or near < 0.0:
+	if speed < slowest or near < 0.0:
 		return false
 	var side: float = 1.0 if heading.cross(vehicle.global_basis.y).dot(at - position) >= 0.0 else -1.0
 	_avoid_now = {"heading": heading.rotated(vehicle.global_basis.y, side * deg_to_rad((0.5 + 0.5 * near) * 50.0)),
-		"raw": 4 if speed <= 35.0 or near <= 0.5 else 2 if near > 0.8 else 0}
+		"raw": 4 if speed <= fast or near <= 0.5 else 2 if near > 0.8 else 0}
 	_avoid_left = AVOID_SECONDS
 	return true
 
@@ -488,15 +507,20 @@ func _aim_at_pickup(vehicle: CharacterBody3D, position: Vector3) -> void:
 
 
 func _misses_gate(vehicle: CharacterBody3D, position: Vector3) -> bool:
+	return _gate_miss(vehicle, position) >= 0.8
+
+
+# -1 = no gate to care for.
+func _gate_miss(vehicle: CharacterBody3D, position: Vector3) -> float:
 	if gate.is_empty():
-		return false
+		return -1.0
 	var way: Vector3 = gate.position - position
 	var fwd: Vector3 = _flat(-vehicle.global_basis.z).normalized()
 	var cone: float = cos(PI / 4.0)
 	if way.length_squared() > GATE_SQUARED or _flat(way).normalized().dot(fwd) < cone \
 			or absf(_flat(way).normalized().dot(_flat(gate.normal).normalized())) < cone:
-		return false
-	return _miss(vehicle, way, float(gate.radius)) >= 0.8
+		return -1.0
+	return _miss(vehicle, way, float(gate.radius))
 
 
 # Pose on the centreline at `index`, facing along the loop, slightly lifted so

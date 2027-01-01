@@ -141,6 +141,20 @@ func _react(ai, car: Node3D) -> void:
 	ai.quiet = 0.5
 	ai._react(car, at, 30.0, ahead)
 	_check(not ai.boosting, "and off again")
+	# A boss on foot: away from things, towards a gate he would miss.
+	var right: Vector3 = car.global_basis.x
+	ai._avoid_left = 0.0
+	ai.obstacles = [{"position": at + ahead * 15.0 + right * 0.5, "weapon": false, "size": 2.0}]
+	ai._react_on_foot(car, at, 8.0, ahead)
+	_check(ai._avoid_left > 0.0 and ai._avoid_now.heading.dot(right) < 0.0 and ai._avoid_now.raw == 4, "boss: steers away from a thing")
+	ai._avoid_left = 0.0
+	ai._react_on_foot(car, at, 4.0, ahead)
+	_check(ai._avoid_left <= 0.0, "boss: not when slow")
+	ai.obstacles = []
+	ai.gate = {"position": at + ahead * 15.0 + right * 8.0, "normal": ahead, "radius": 2.0}
+	ai._react_on_foot(car, at, 30.0, ahead)
+	_check(ai._avoid_left > 0.0 and is_equal_approx(ai._avoid_now.heading.dot(right), sin(PI / 4.0)) and ai._avoid_now.raw == 0, "boss: turns to a gate he would miss")
+	ai.gate = {}
 	car.turbo_tank = 0.0
 	car.velocity = kept
 

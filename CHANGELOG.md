@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.0 (01.01.2027)
+
+**DE**
+- **Geisterauto im Zeitfahren:** Ab der zweiten Runde fährt ein durchscheinendes Auto deine schnellste Runde mit.
+- **Weg zum Bossrennen frei:** Die Schranke vor dem Bosstor verschwindet nach vier gewonnenen Strecken, auf Dino Island
+  senkt sich die Brücke. Vorher stand sie immer im Weg.
+- **Bonus-Spiele wie im Original:** Sie beginnen erst auf Knopfdruck. Abgegebene Teile fliegen ans Ziel und zerplatzen in
+  Funken, wartende Teile schweben auf und ab. Am Ende steht das Auto, und „Gut gemacht“ oder „Zeit abgelaufen“ blinkt.
+  Der doppelte Zähler oben im Bild ist weg.
+- **Die Musik wird leiser**, solange eine Fanfare spielt.
+- **Bosse:** Bergs Eisdorne zerspringen in Splitter und stecken tiefer im Boden. Berg und der Mech weichen Gegenständen
+  aus und lenken auf Tore zu, die sie sonst verfehlen.
+- **Fahrer ohne Auto** bekommen nach einem kräftigen Stoß kurz einen Schild.
+
+**EN**
+- **Ghost car in time attack:** from the second lap on, a see-through car drives your fastest lap alongside you.
+- **The way to the boss race opens:** the barrier before the boss gate goes after four won tracks, on Dino Island the
+  bridge comes down. Before, it always stood in the way.
+- **Bonus games as in the original:** they only start when you press a button. Delivered parts fly to the goal and burst
+  into sparks, waiting parts bob up and down. At the end the car stands still while "Well done" or "Out of time" blinks. The
+  doubled counter at the top is gone.
+- **The music steps back** while a fanfare plays.
+- **Bosses:** Berg's ice spikes break into splinters and stand deeper in the ground. Berg and the Mech avoid things and
+  steer towards gates they would otherwise miss.
+- **Drivers without a car** get a shield for a moment after a hard push.
+
 ## 1.3.3 (30.12.2026)
 
 **DE**

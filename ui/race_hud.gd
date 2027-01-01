@@ -433,6 +433,8 @@ func _draw_map() -> void:
 	for player: Dictionary in race.players:
 		if int(player.index) != index:
 			_dot(box, player, Color.WHITE)
+	if race.get("ghost") != null and race.ghost.visible:
+		_dot(box, {"vehicle": race.ghost}, Color.WHITE)
 	_dot(box, race.players[index], Color.RED)
 
 
@@ -451,6 +453,8 @@ func _draw_bonus() -> void:
 	var icons: Array = BONUS_ICONS[race._world_number()]
 	_picture("BONUS GAMES/PC/" + icons[0], Rect2(at(Vector2(0.05, 0.83)), extent(Vector2(0.08, 0.08))))
 	write("%d/%d" % [bonus.collected, bonus.target], at(Vector2(0.05, 0.95)), 0.9)
+	if bonus.end_key() != "":
+		write(text_of(bonus.end_key()), middle(Vector2(0.5, 0.5)), 1.5, true) # [A] as big as at the end of a race
 	if race._world_number() != 0:
 		for i: int in range(bonus.MAX_CARRIED):
 			_picture("BONUS GAMES/PC/" + icons[0 if i < bonus.carried.size() else 1], Rect2(at(Vector2(0.0205 + 0.05 * i, 0.12)), extent(Vector2(0.05, 0.05))))

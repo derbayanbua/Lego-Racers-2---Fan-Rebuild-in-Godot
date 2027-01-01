@@ -71,6 +71,7 @@ const WHIRL_PULL: float = 0.8           # [O] per step
 const WHIRL_GRIP: float = 0.05          # [O] per step
 const ICE_RADIUS: float = 5.0           # [O] DAT_0053374C
 const ICE_DEPTH: float = 7.0            # [O] FUN_00486510
+const ICE_RISE: float = 5.0             # [O] 0x53374C, its foot stays 2 under the road
 # [O] balls in the COLD blocks, {place in the model: radius}; the disc has two.
 const HIT_BALLS := {4: {Vector3(0, 1, 0): 1.0}, 5: {Vector3(0, 0, 0.75): 0.75, Vector3(0, 0, -0.75): 0.75}}
 
@@ -666,7 +667,6 @@ func _start_visuals(effect: Dictionary) -> void:
 			var spike: Node3D = _load_model("models/GAME_DATA/ARCTIC/OBJECTS/MODELS/BERGS_ICICLE.gltf")
 			if spike != null:
 				effect.node.add_child(spike)
-			fx.ice(effect)
 		"shock":
 			fx.shockwave(effect, car)
 		"ball":
@@ -827,7 +827,12 @@ func _tick_ice(effect: Dictionary, delta: float) -> bool:
 		for victim: int in _victims(int(effect.owner), effect.position, ICE_RADIUS * float(effect.size)):
 			_hit(victim, 9, int(effect.owner), 200.0) # [O] 0x44A280
 			effect.broken = true
-	effect.node.global_position = effect.position + Vector3.DOWN * ICE_DEPTH * (1.0 - float(effect.size))
+		if effect.age < 0.5: # trembles out of the ground, 0.05 a step of the original
+			effect.position += Vector3(randf_range(-0.05, 0.05), 0.0, randf_range(-0.05, 0.05)) * sqrt(SOURCE_STEP_RATE * delta)
+	effect.node.global_position = effect.position + Vector3.UP * (ICE_RISE * maxf(float(effect.size), 0.0) - ICE_DEPTH)
+	if effect.broken and not effect.get("burst", false):
+		effect.burst = true
+		fx.shatter(effect.node.global_position)
 	return effect.size > 0.0
 
 

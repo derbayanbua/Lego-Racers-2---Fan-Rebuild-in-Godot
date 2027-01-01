@@ -408,6 +408,8 @@ const WALKER_GRIP: float = 0.4 # share of the missing speed per original step, o
 const WALKER_SLOPE: float = 70.0 # 0x44EDF4
 const RUN_ROOT_SPEED: float = 3.6 # root motion of RUN_LOOP
 const WALKER_MASS: float = 100.0 # 0x44E5C9
+const WALKER_SHIELD_SECONDS: float = 5.0 # a knock of more than 10 lights him up (0x451765)
+const WALKER_SHIELD_KNOCK: float = 10.0
 const WALKER_RADIUS: float = 1.0 # ball in the COLD block of MINIFIG BODY.MD2
 var on_foot: bool = false
 var run_blend: float = 0.0
@@ -474,6 +476,7 @@ static func _way_to(body: CollisionShape3D, at: Vector3, half: Vector3) -> float
 
 func _leave_car() -> void:
 	on_foot = true
+	shield_left = 0.0
 	run_blend = 0.0
 	run_rate = 1.25
 	landing = INF
@@ -487,6 +490,7 @@ func _leave_car() -> void:
 
 func _enter_car() -> void:
 	on_foot = false
+	shield_left = 0.0
 	landing = 0.0
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	floor_max_angle = PI / 4.0
@@ -517,6 +521,8 @@ func _walk(stage: Dictionary, delta: float) -> Dictionary:
 	_push_loose(requested)
 	if not runner.is_empty():
 		_collision_response(requested, delta)
+	else:
+		shield_left = maxf(shield_left - delta, 0.0)
 	if is_on_floor():
 		velocity.y = minf(velocity.y, 0.0)
 	if not runner.is_empty():
@@ -556,6 +562,10 @@ func _meet(other: Object, at: Vector3, n: Vector3) -> void:
 	var closing: float = (velocity_of(self, at) - velocity_of(other, at)).dot(n)
 	if closing >= 0.0:
 		return
+	if closing < -WALKER_SHIELD_KNOCK:
+		for body: Object in [self, other]:
+			if body.get(&"on_foot") == true and body.shield_left <= 0.0:
+				body.shield_left = WALKER_SHIELD_SECONDS
 	var resting: bool = closing >= -RESTING_SPEED
 	var give: float = yields(at, n)
 	var bounce: float = 0.0

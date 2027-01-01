@@ -121,6 +121,10 @@ func tick(delta: float, car: Node3D) -> void:
 		_hold = BOARD_SECONDS
 
 
+func hint() -> String:
+	return _hint
+
+
 func hud_text() -> String:
 	return super.hud_text() + ("" if _hint == "" else "\n" + _hint)
 
