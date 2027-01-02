@@ -54,6 +54,24 @@ func _run() -> void:
 	menu.show_screen("builder")
 	check(menu.visible_labels() == [a.text("CHARACTER"), a.text("CAR"), a.text("EXIT")] and menu.back() == "title", "menu 0x04 leads to both builders")
 
+	# The way out asks first; the back key leads there too.
+	_press(menu, &"ui_cancel")
+	check(menu.screen == "quit" and menu.header_text() == a.text("R_U_SURE") and menu.selected == 1, "back on the title asks before it ends, NO first")
+	_press(menu, &"ui_accept")
+	check(menu.screen == "title", "NO goes back")
+	menu.show_screen("quit")
+	menu.selected = 0
+	check(menu.confirm().kind == "exit", "YES ends the game")
+	menu.back()
+	menu.show_screen("options")
+	check(menu.background_colour() == "ORANGE" and menu._background.get_child_count() == 4, "orange behind the options")
+	menu.selected = menu.entries().find_custom(func(e): return e.id == "catch_up")
+	check(menu.confirm().on == false and not menu.GraphicsSettings.load_settings().catch_up and menu.confirm().on, "the catch-up help is switched and kept")
+	menu.back()
+	menu.selected = 0
+	var Box = menu.Overlay
+	check(Box.box_open(0.0) == 1.0 and Box.box_open(0.25) == 0.0 and Box.box_open(0.425) > 0.999, "a box closes and opens again")
+
 	# 1 Player = source state 2.
 	_press(menu, &"ui_accept")
 	check(menu.screen == "one_player", "ui_accept on 1 Player opens state-2 screen")
@@ -95,7 +113,8 @@ func _run() -> void:
 	check(menu.visible_labels() == [a.text("ARCADE"), a.text("LEAGUE"), a.text("BATTLE"), a.text("EXIT")], "state-19 entries follow source order 104,120,121,6")
 	_press(menu, &"ui_accept")
 	check(menu.screen == "world" and menu.humans == 2, "splitscreen Arcade opens world choice for two humans")
-	check(menu.visible_labels()[0] == a.text("WRLD_SANDY"), "first world is Sandy Bay")
+	check(menu.visible_labels().slice(0, 5) == ["SANDY", "DINO", "MARS", "ARCTIC", "XALAX"].map(func(w): return a.text("WRLD_" + w)), "the worlds in the order of menu 0x1b")
+	check(menu.background_colour() == "RED", "red for two players")
 	_press(menu, &"ui_accept")
 	check(menu.screen == "track", "Sandy Bay opens the track choice")
 	check(menu.visible_labels() == [a.text("TRK_NM_SAN1"), a.text("TRK_NM_SAN2"), a.text("TRK_NM_SAN3"), a.text("TRK_NM_SAN4"), a.text("EXIT")], "tracks 1-4 carry the original Sandy track names")

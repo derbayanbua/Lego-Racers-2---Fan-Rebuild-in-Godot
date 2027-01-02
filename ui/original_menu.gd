@@ -71,6 +71,11 @@ const SCREENS: Dictionary = {
 		{"key": "OPTIONS", "id": "goto:options", "icon": "options", "enabled": true},
 		{"key": "EXIT", "id": "exit", "icon": "exit", "enabled": true},
 	]},
+	# 0x420EA0: the question before the game ends, NO first.
+	"quit": {"header": "R_U_SURE", "icon": "", "evidence": "SOURCE_0x423640", "entries": [
+		{"key": "YES", "id": "quit_now", "icon": "", "enabled": true},
+		{"key": "NO", "id": "back", "icon": "", "enabled": true},
+	]},
 	# Menu 0x04.
 	"builder": {"header": "BUILDER", "icon": "", "evidence": "SOURCE_MENU_0x04", "entries": [
 		{"key": "CHARACTER", "id": "figure_builder", "icon": "", "enabled": true},
@@ -152,8 +157,8 @@ const SCREENS: Dictionary = {
 	"world": {"header": "CHOOSEWORLD", "icon": "", "evidence": "REBUILD_ANNAHME", "entries": [
 		{"key": "WRLD_SANDY", "id": "goto:track", "icon": "world_sandy", "enabled": true},
 		{"key": "WRLD_DINO", "id": "goto:track_dino", "icon": "world_dino", "enabled": true},
-		{"key": "WRLD_ARCTIC", "id": "goto:track_arctic", "icon": "world_arctic", "enabled": true},
 		{"key": "WRLD_MARS", "id": "goto:track_mars", "icon": "world_mars", "enabled": true},
+		{"key": "WRLD_ARCTIC", "id": "goto:track_arctic", "icon": "world_arctic", "enabled": true},
 		{"key": "WRLD_XALAX", "id": "goto:track_carcraze", "icon": "world_carcraze", "enabled": true},
 		# REBUILD-ANNAHME: figure builder beside the car builder (in the original
 		# menu 0x04 BUILDER: CHARACTER, CAR).
@@ -243,7 +248,13 @@ var _status: Label
 var _footer: Label
 var _leaving: bool = false
 var _wheel := preload("res://ui/menu_wheel.gd").new()
-var _paper := Control.new() # box behind the entries
+var _paper := Control.new() # holds the entries
+var _frame := Control.new() # box behind the entries
+var _old_box := Rect2()
+var _box_age: float = Overlay.FADE
+var _colour: String = ""
+var _background: Control
+static var _last_choice: Dictionary = {} # world and track chosen before (0x41F5B0, 0x41F73E)
 var _age: float = 0.0
 
 
@@ -311,6 +322,10 @@ func entries() -> Array:
 		result.push_front({"key": "", "label": "Spielversion: %s" % GraphicsSettings.describe(GraphicsSettings.current()).style, "id": "version", "icon": "", "enabled": true, "rebuild_extra": true})
 		if Language.available().size() > 1: # menu 0x0b; [A] turns through the languages
 			result.insert(result.size() - 1, {"key": "", "label": "Sprache: %s" % Language.ALL[Language.current()][1], "id": "language", "icon": "", "enabled": true, "rebuild_extra": true})
+		result.insert(result.size() - 1, {"key": "", "label": "%s: %s" % [assets.text("CATCHUP"), assets.text("ON" if GraphicsSettings.current().catch_up else "OFF")], "id": "catch_up", "icon": "", "enabled": true})
+	elif screen == "bonus":
+		result[0].enabled = _bonus_open(1)
+		result[1].enabled = _bonus_open(2)
 	elif screen.begins_with("lan"):
 		result = _lan_entries()
 	elif _lan_hosting() and (screen == "world" or screen.begins_with("track")): # races only
@@ -374,7 +389,7 @@ func show_screen(next: String, push: bool = true) -> void:
 		_stack.append(screen)
 	_leave()
 	screen = next
-	selected = clampi(int(_remembered.get(screen, 0)), 0, entries().size() - 1)
+	selected = clampi(int(_remembered.get(screen, _last_choice.get(screen, 0))), 0, entries().size() - 1)
 	_status.text = ""
 	_render()
 	Overlay.fade_in(_status.get_parent(), Overlay.FADE)
@@ -411,8 +426,10 @@ func confirm() -> Dictionary:
 	var id: String = str(entry.id)
 	if not bool(entry.enabled):
 		last_action = {"kind": "not_implemented", "id": id, "key": entry.key}
-		_status.text = "%s: im Rebuild noch nicht umgesetzt." % _label(entry)
+		_status.text = "Dieses Bonus-Spiel ist noch nicht gefunden." if screen == "bonus" else "%s: im Rebuild noch nicht umgesetzt." % _label(entry)
 		return last_action
+	if (screen == "world" or screen.begins_with("track")) and selected < 5:
+		_last_choice[screen] = selected
 	if id == "lan" or id.begins_with("lan_"):
 		return lan_action(id)
 	if mode == "best_times" and screen == "world" and id.begins_with("goto:track"):
@@ -526,6 +543,13 @@ func confirm() -> Dictionary:
 		_render()
 		last_action = {"kind": "version", "style": changed.style}
 		return last_action
+	elif id == "catch_up":
+		var helped: Dictionary = GraphicsSettings.current().duplicate()
+		helped.catch_up = not helped.catch_up
+		GraphicsSettings.save_settings(helped)
+		_render()
+		last_action = {"kind": "catch_up", "on": helped.catch_up}
+		return last_action
 	elif id == "language":
 		var spoken: Array = Language.available()
 		var chosen: Dictionary = GraphicsSettings.current().duplicate()
@@ -544,6 +568,12 @@ func confirm() -> Dictionary:
 	elif id == "back":
 		back()
 	elif id == "exit":
+		show_screen("quit")
+		selected = 1
+		_render_selection()
+		_status.text = assets.text("EXIT_WARN")
+		last_action = {"kind": "screen", "to": "quit"}
+	elif id == "quit_now":
 		last_action = {"kind": "exit"}
 		exit_requested.emit()
 		if quit_on_exit:
@@ -794,10 +824,8 @@ func league_pick(id: String) -> Dictionary:
 
 
 func _show_league() -> void:
-	var names: Array = []
-	for r: Dictionary in league.races:
-		names.append(("[%d) %s %d]" if names.size() == _marked() else "%d) %s %d") % [names.size() + 1, LEAGUE_WORLD_NAMES[int(r.world)], int(r.track)])
-	_status.text = "Liga: %d/%d Rennen   %s" % [league.races.size(), LeagueState.MAX_RACES, "  ".join(names)]
+	_status.text = ""
+	_paper.queue_redraw()
 
 
 func start_league_race() -> Dictionary:
@@ -880,6 +908,13 @@ func show_best_times(world: String) -> Dictionary:
 
 
 var _bonus_world: String = "arctic"
+
+
+# Easy and Hard once they were found in the world (0x41F8B9); without a stored
+# progress everything is open, like the worlds.
+func _bonus_open(variant: int) -> bool:
+	var p = _progress()
+	return not FileAccess.file_exists(p.path) or p.vortex_found(int(WORLD_NUMBERS[_bonus_world]), variant - 1)
 
 
 # Bonus game outside the adventure (no award choice).
@@ -1061,6 +1096,9 @@ func _process(delta: float) -> void:
 	_age += delta
 	if selected < _rows.size():
 		_rows[selected].add_theme_color_override("font_color", Overlay.chosen_colour(_age))
+	if _box_age < 2.0 * Overlay.FADE:
+		_box_age += delta
+		_frame.queue_redraw()
 	_idle += delta
 	if _idle > DEMO_WAIT and LanSession.current(get_tree()) == null and launch_enabled and visible and not _leaving:
 		start_demo()
@@ -1088,16 +1126,21 @@ func _handle(event: InputEvent) -> bool:
 	_listen(event)
 	if event.is_action_pressed("ui_down"):
 		move(1)
-		_click("UPDOWN")
+		_click("HORIZONT") # the list plays this one (0x41CF4C)
 	elif event.is_action_pressed("ui_up"):
 		move(-1)
-		_click("UPDOWN")
+		_click("HORIZONT")
 	elif event.is_action_pressed("ui_accept"):
 		_click("SELECT" if bool(entries()[selected].enabled) else "INVALID")
 		confirm()
 	elif event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode in [KEY_BACKSPACE, KEY_DELETE]): # the hint names that key
-		_click("CANCEL")
-		back()
+		if screen == "title": # straight to the question (0x41D020)
+			_click("SELECT")
+			selected = entries().find_custom(func(e: Dictionary) -> bool: return e.id == "exit")
+			confirm()
+		else:
+			_click("CANCEL")
+			back()
 	else:
 		return false
 	return true
@@ -1165,12 +1208,14 @@ func _build() -> void:
 	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(base)
-	var background: Control = LoadingScreen.whole(range(1, 5).map(func(n: int) -> String: return TEX.background.replace("1.MIP", "%d.MIP" % n)), assets)
-	background.name = "OriginalBackground"
-	add_child(background)
 	_wheel.disc = assets.texture(TEX.wheel)
 	add_child(_wheel)
 
+	_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_frame.draw.connect(func() -> void: Overlay.draw_boxes(_frame, assets, _old_box if _box_age < Overlay.FADE else _inside(), Overlay.PLAIN_BOX, Overlay.box_open(_box_age)))
+	add_child(_frame)
 	var column := Control.new()
 	column.name = "MenuColumn"
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1179,15 +1224,46 @@ func _build() -> void:
 	add_child(column)
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_paper.draw.connect(_draw_box)
+	_paper.draw.connect(_draw_side)
 	column.add_child(_paper)
-	_header_label = _new_label("Header", OriginalFont.font(), Overlay.HEADING_COLOUR)
+	_header_label = _new_label("Header", OriginalFont.font(), Color.WHITE)
 	column.add_child(_header_label)
 	_status = _new_label("Status", OriginalFont.small(), Color("ffd21f"))
 	column.add_child(_status)
 	_footer = _new_label("Footer", OriginalFont.small(), Color.WHITE)
 	column.add_child(_footer)
 	resized.connect(_arrange)
+
+
+# Colour of the picture behind the menus: two players red, else by menu and mode (0x426C00).
+func background_colour() -> String:
+	if screen in ["title", "one_player", "adventure", "load"]:
+		return "BLUE"
+	if screen == "options":
+		return "ORANGE"
+	if screen == "builder":
+		return "YELLOW"
+	if screen == "quit":
+		return _colour
+	if screen in ["two_player", "lan", "lan_lobby"] or humans > 1:
+		return "RED"
+	return {"best_times": "YELLOW", "time_attack": "YELLOW", "bonus": "ORANGE"}.get(mode, "BLUE")
+
+
+# The next colour fades in over the last one within half a second (0x426820).
+func _show_background() -> void:
+	if background_colour() == _colour:
+		return
+	_colour = background_colour()
+	var old: Control = _background
+	_background = LoadingScreen.whole(range(1, 5).map(func(n: int) -> String: return TEX.background.replace("BLUE1", "%s%d" % [_colour, n])), assets)
+	add_child(_background)
+	move_child(_background, old.get_index() + 1 if is_instance_valid(old) else 1)
+	if is_instance_valid(old):
+		_background.modulate.a = 0.0
+		var tween: Tween = _background.create_tween()
+		tween.tween_property(_background, "modulate:a", 1.0, 0.5)
+		tween.tween_callback(old.queue_free)
 
 
 func _new_label(called: String, font: Font, colour: Color) -> Label:
@@ -1210,8 +1286,8 @@ func _leave() -> void:
 	old.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	old.modulate.a = _status.get_parent().modulate.a
 	old.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var inside: Rect2 = _inside()
-	old.draw.connect(func() -> void: Overlay.draw_boxes(old, assets, inside, Overlay.PLAIN_BOX))
+	_old_box = _inside()
+	_box_age = 0.0
 	add_child(old)
 	old.add_child(_header_label.duplicate())
 	for row: Control in _rows:
@@ -1237,6 +1313,7 @@ func _render() -> void:
 		_paper.add_child(row)
 		_rows.append(row)
 		index += 1
+	_show_background()
 	_arrange()
 	_render_selection()
 
@@ -1260,7 +1337,7 @@ func _arrange() -> void:
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_status.position = Vector2(size.x * 0.04, 0.0)
 	_status.size = Vector2(size.x * 0.92, (HINT_AT - 0.03) * size.y)
-	_paper.queue_redraw()
+	_frame.queue_redraw()
 
 
 func _wide(label: Label, letters: float) -> float:
@@ -1273,8 +1350,54 @@ func _put(label: Label, at: Vector2, letters: float) -> void:
 	label.position = Vector2(at.x, at.y * size.y) - label.size * 0.5
 
 
-func _draw_box() -> void:
-	Overlay.draw_boxes(_paper, assets, _inside(), Overlay.PLAIN_BOX)
+# The second box: the races of a league (0x416B90), the best time beside the
+# chosen track or bonus game (0x41D360).
+func side_lines() -> Array:
+	if screen == "league" and league != null:
+		var races: Array = []
+		for i: int in range(LeagueState.MAX_RACES):
+			races.append("%s   %d" % [assets.text("TRK_NM_%s%d" % [["SAN", "ARC", "DIN", "MAR", "XAL"][int(league.races[i].world)], int(league.races[i].track)]), int(league.races[i].laps)]
+				if i < league.races.size() else "-------")
+		return races
+	var id: PackedStringArray = str(entries()[selected].id).split(":")
+	var best: Dictionary = {}
+	if screen == "bonus" and id[0] == "bonus":
+		var world: int = int(WORLD_NUMBERS[_bonus_world])
+		best = _progress().best_time(world, preload("res://gameplay/bonus_game.gd").best_time_index(world, int(id[1])), "bonus")
+	elif mode == "time_attack" and id[0] in ["race", "wrace"]:
+		best = _progress().best_time(0 if id[0] == "race" else int(WORLD_NUMBERS[id[1]]), int(id[-1]), "time_attack")
+	else:
+		return []
+	return [assets.text("BEST_TIME" if screen == "bonus" else "BEST_LAP"), _clock(best), str(best.get("name", ""))]
+
+
+static func _clock(best: Dictionary) -> String:
+	return "%d:%05.2f" % [int(best.time) / 60, fmod(float(best.time), 60.0)] if not best.is_empty() else "--:--"
+
+
+var _side_box := Rect2() # inside of it, for the check
+
+
+func _draw_side() -> void:
+	var lines: Array = side_lines()
+	if lines.is_empty():
+		return
+	var font: Font = OriginalFont.small()
+	var edge: float = Overlay.PLAIN_BOX[1] * Overlay.unit(size).x
+	var left: float = _inside().end.x + 2.5 * edge
+	var px: int = maxi(roundi(OriginalFont.SMALL_EM * size.y / 480.0), 1)
+	var wide := func(letters: int) -> float: return lines.map(func(text: String) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x).max()
+	px = maxi(floori(px * minf((size.x - edge * 1.5 - left) / maxf(wide.call(px), 1.0), 1.0)), 1)
+	var row: float = px * 1.25
+	var box := Rect2(left, 0.0, wide.call(px), row * lines.size())
+	box.position.y = clampf((0.5 * size.y if screen == "league" else _rows[selected].get_rect().get_center().y) - box.size.y * 0.5, 2.0 * edge, size.y * LOWEST - box.size.y)
+	_side_box = box
+	Overlay.draw_boxes(_paper, assets, box, Overlay.PLAIN_BOX)
+	for i: int in range(lines.size()):
+		var colour: Color = Color.WHITE
+		if screen == "league":
+			colour = Color("9aa6b8") if i >= league.races.size() else Overlay.CHOSEN_COLOUR if i == _marked() else colour
+		_paper.draw_string(font, box.position + Vector2(0.0, row * i + font.get_ascent(px)), lines[i], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, px, colour)
 
 
 func _inside() -> Rect2:
@@ -1301,6 +1424,7 @@ func _render_selection() -> void:
 		if place >= 0:
 			front = place
 			break
+	_paper.queue_redraw()
 	_wheel.set_symbols(icons.map(func(icon: String) -> Texture2D: return assets.texture(TEX[icon])), front)
 
 
@@ -1316,7 +1440,7 @@ func _on_row_input(event: InputEvent, index: int) -> void:
 	if event is InputEventMouseMotion and index != selected: # the entry under the mouse is the active one
 		selected = index
 		_render_selection()
-		_click("UPDOWN")
+		_click("HORIZONT")
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_click("SELECT" if bool(entries()[index].enabled) else "INVALID")
 		selected = index

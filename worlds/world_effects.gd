@@ -690,14 +690,14 @@ func _tick_lens(view: Dictionary, steps: int, rain: bool) -> void:
 			if rain:
 				drop.at += Vector2(view.speed * 0.012 * (drop.at.x - 0.5), view.speed * 0.005 * (drop.at.y + 1.0))
 			else:
-				drop.roll += drop.slide * 0.00390625 * randf_range(-1.0, 1.0)
+				drop.roll += drop.slide * 0.00390625 * drop.spin
 		view.drops = view.drops.filter(func(drop: Dictionary) -> bool: return drop.left > 0.0)
 		var moving: bool = view.ahead > 0.005 and randf() > 1.0 - 0.5 * minf(view.speed, 1.0)
 		var standing: bool = view.speed <= 0.005 and wind.dot(-view.camera.global_basis.z) < 0.0 and randf() > 0.95
 		if view.area == "" and (moving or standing) and view.drops.size() < (32 if rain else 15):
 			var wide: float = 0.015 + 0.01 * randf() if rain else 0.05 + 0.03 * randf()
 			view.drops.append({"at": Vector2(randf() - 0.1, randf() - 0.1) * 1.2, "size": Vector2(wide, wide * aspect * (1.3 if rain else 1.0)),
-				"left": (100.0 if rain else 150.0) + 100.0 * randf(), "turn": 0, "slide": 0.0, "target": roundi(randf() * (8.0 if rain else 0.8)) + 2,
+				"left": (100.0 if rain else 150.0) + 100.0 * randf(), "turn": 0, "slide": 0.0, "target": 0, "spin": randf_range(-1.0, 1.0), # sticks for a second, then slides (0x46D880)
 				"roll": 0.0 if rain else randf() * TAU})
 	if steps > 0:
 		for lens: Dictionary in view.lens:

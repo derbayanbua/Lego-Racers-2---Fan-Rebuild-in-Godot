@@ -70,6 +70,7 @@ Noch nicht enthalten: Abenteuer zu mehreren und Spiel über das Internet.
 ## Quality of Life
 
 - Spielversion **Classic / Modified** jederzeit umschaltbar
+- **Aufholhilfe** wie im Original, in den Optionen abschaltbar
 - Sprache **Deutsch / Englisch** in den Optionen umschaltbar, auch für die ergänzten Texte
 - Grafikstufen von Niedrig bis Ultra, Breitbild, Vollbild, Renderskalierung, Kantenglättung; Originaltexturen in
   vierfacher Auflösung
@@ -174,6 +175,7 @@ Not included yet: a shared adventure and play over the internet.
 ## Quality of life
 
 - Game version **Classic / Modified**, switchable at any time
+- **Catch-up help** as in the original, can be switched off in the options
 - Language **German / English**, switchable in the options, including the added texts
 - Graphics levels from low to ultra, wide screen, full screen, render scale, anti-aliasing; original textures at four
   times the resolution

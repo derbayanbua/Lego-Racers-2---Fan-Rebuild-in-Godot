@@ -1,7 +1,7 @@
-# Sound options (rebuild extension of the options screen): master volume and
-# music volume in steps 0..10, stored in user://settings/audio.cfg.
-# Music plays on its own bus "Music" (created at runtime, sends to Master),
-# so the music row only changes the music and the master row everything.
+# Sound options: volume of the effects ("master", the name stays for stored
+# settings) and of the music in steps 0..10, both 0.8 at first (0x40A9F9), stored
+# in user://settings/audio.cfg. Music plays on its own bus "Music", which takes
+# back what Master does to it, so that each row changes only its own.
 extends RefCounted
 
 const PATH := "user://settings/audio.cfg"
@@ -45,8 +45,7 @@ static func apply(s: Dictionary) -> void:
 	var master: int = clampi(int(s.get("master", DEFAULTS.master)), 0, STEPS)
 	var music: int = clampi(int(s.get("music", DEFAULTS.music)), 0, STEPS)
 	AudioServer.set_bus_volume_db(0, step_db(master))
-	AudioServer.set_bus_mute(0, master == 0)
-	AudioServer.set_bus_volume_db(music_idx, step_db(music))
+	AudioServer.set_bus_volume_db(music_idx, step_db(music) - step_db(master))
 	AudioServer.set_bus_mute(music_idx, music == 0)
 
 

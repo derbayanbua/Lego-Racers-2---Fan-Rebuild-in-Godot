@@ -27,8 +27,8 @@ const ROW: float = 0.06
 const FADE: float = 0.25
 const HEADING_SCALE: float = 0.7 * 0.5
 const HINT_SCALE: float = 0.7
-const HEADING_COLOUR := Color8(210, 120, 20)
-const CHOSEN_COLOUR := Color8(200, 106, 98)
+const HEADING_COLOUR := Color8(20, 120, 210) # 0x561748, bytes blue first; the main menus write it white, the letters are pale yellow themselves
+const CHOSEN_COLOUR := Color8(255, 106, 98) # 0x561714
 const SHADOW: float = 0.015
 const PAUSE_BOX := [Vector2(1.0 / 8.0, 1.0 / 6.0), 0.1] # corner, edge around the text
 const PLAIN_BOX := [Vector2(1.0 / 16.0, 1.0 / 12.0), 0.04]
@@ -73,6 +73,9 @@ var _places: Array = [] # of the entries, for the mouse
 var _age: float = 0.0
 var _held: Dictionary = {}
 var _fading = null # the menu that goes
+var _frame := Control.new() # the box behind the texts
+var _old_box := Rect2()
+var _box_age: float = 0.0
 var _codes := KeyCodes.new()
 var _sfx := AudioStreamPlayer.new()
 var talk_box := preload("res://ui/talk_box.gd").new()
@@ -84,9 +87,14 @@ func _ready() -> void:
 	if not strings.is_loaded():
 		strings.load_language()
 	_audio = Audio.load_settings()
+	_frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_frame.draw.connect(_draw_frame)
+	add_child(_frame)
 	_paper.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_paper.draw.connect(_draw_menu)
+	_paper.draw.connect(_draw_lines.bind(true))
 	_paper.gui_input.connect(_on_mouse)
 	add_child(_paper)
 	add_child(_sfx)
@@ -190,6 +198,7 @@ func _show(title_key: String) -> void:
 	cursor = 0
 	_title = t(title_key)
 	visible = true
+	_box_age = 0.0 if is_instance_valid(_fading) else FADE # the first box only opens
 	fade_in(_paper, FADE if is_instance_valid(_fading) else 0.0)
 	_fading = null
 
@@ -199,8 +208,10 @@ func _show(title_key: String) -> void:
 func _leave() -> void:
 	if not visible or not is_inside_tree():
 		return
+	_old_box = _draw_lines(false)
 	var old = new_like()
 	add_child(old)
+	old._frame.visible = false
 	old.set_process(false)
 	old.visible = true
 	old._paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -266,12 +277,15 @@ func _picture(path: String, place: Vector2, part: Vector2) -> void:
 		_paper.draw_texture_rect(texture, Rect2(place - part * _unit() * 0.5, part * _unit()), false)
 
 
-func _draw_menu() -> void:
-	# Twice the same way: first how large it gets, then on top of its box.
-	var box: Rect2 = _draw_lines(false)
+func _draw_frame() -> void:
 	var look: Array = PLAIN_BOX if kind == "award" or _title == t("CHOOSE_JMPT") else PAUSE_BOX
-	draw_boxes(_paper, _pictures, box, look)
-	_draw_lines(true)
+	draw_boxes(_frame, _pictures, _old_box if _box_age < FADE else _draw_lines(false), look, box_open(_box_age))
+
+
+# The box closes to its middle line and opens where the next menu stands
+# (0x418A10, 0x417FD0: 0.175 s each), its texts fade meanwhile.
+static func box_open(age: float) -> float:
+	return clampf(absf(age - FADE) / 0.175, 0.0, 1.0)
 
 
 func _draw_lines(paint: bool) -> Rect2:
@@ -331,9 +345,10 @@ func _hint(y: float, paint: bool) -> Rect2:
 
 
 # The box around `inside` with its shadow; for the main menu too.
-static func draw_boxes(on: Control, pictures, inside: Rect2, look: Array) -> void:
+static func draw_boxes(on: Control, pictures, inside: Rect2, look: Array, open: float = 1.0) -> void:
 	var edge: Vector2 = look[1] * unit(on.size)
 	var box: Rect2 = inside.grow_individual(edge.x, edge.y, edge.x, edge.y)
+	box = Rect2(box.position.x, box.get_center().y - box.size.y * 0.5 * open, box.size.x, box.size.y * open)
 	_draw_box(on, pictures, Rect2(box.position + box.size * SHADOW, box.size), look, Color(0, 0, 0, 0.5))
 	_draw_box(on, pictures, box, look, Color.WHITE)
 
@@ -376,7 +391,7 @@ func _on_mouse(event: InputEvent) -> void:
 func move(step: int) -> void:
 	if entries.is_empty() or kind == "confirm":
 		return
-	_click("UPDOWN")
+	_click("HORIZONT") # the list plays this one (0x41CF4C)
 	cursor = posmod(cursor + step, entries.size())
 
 
@@ -427,6 +442,8 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_age += delta
+	_box_age += delta
+	_frame.queue_redraw()
 	_paper.queue_redraw()
 	_edge("up", Input.is_physical_key_pressed(KEY_UP) or _pad(JOY_BUTTON_DPAD_UP), func(): _turn("U", move.bind(-1)))
 	_edge("down", Input.is_physical_key_pressed(KEY_DOWN) or _pad(JOY_BUTTON_DPAD_DOWN), func(): _turn("D", move.bind(1)))

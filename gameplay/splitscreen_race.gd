@@ -748,6 +748,7 @@ func _physics_process(delta: float) -> void:
 	_handle_global_keys()
 	if not ready_for_race:
 		return # Escape already left the scene this tick.
+	_help_catch_up()
 	if not is_demo():
 		_update_huds()
 	_worth = cameras.importance(players, weapons.states if weapons != null else [], standings()[0], delta)
@@ -787,6 +788,11 @@ func _lan_tick(delta: float) -> bool:
 			_shown_tick(delta)
 	_handle_global_keys()
 	return false
+
+
+# Hook: who lies behind drives stronger.
+func _help_catch_up() -> void:
+	pass
 
 
 # Hook: _after_tick of a computer that only shows the race.

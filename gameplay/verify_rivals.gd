@@ -66,8 +66,35 @@ func _aim(race) -> void:
 	_check(player.ai.lane_target > right, "each side has its lane: %.2f %.2f" % [right, player.ai.lane_target])
 	_react(player.ai, car)
 	_crash(car, race.players[0].vehicle)
+	_catch_up(race)
 	race.weapons.give(1, 3)
 	_check(race.weapons.pickups_for(1).is_empty() and race.weapons.pickups_for(0).size() > 10, "only without a weapon")
+
+
+# Half a lap between first and last: 0.9 and 1.3, less than that in between;
+# nothing with the option off or in time attack (0x40E640).
+func _catch_up(race) -> void:
+	var kept: Array = race.players.map(func(p): return p.race._live_progress)
+	for p: Dictionary in race.players:
+		p.race._live_progress = 0.5
+		p.vehicle.catch_up = 1.0
+	race.players[0].race._live_progress = 0.9
+	race.players[1].race._live_progress = 0.2
+	var factors := func() -> Array: return race.players.slice(0, 3).map(func(p): return snappedf(p.vehicle.catch_up, 0.001))
+	var settings: Dictionary = race.GraphicsSettings.current()
+	settings.catch_up = false
+	race._help_catch_up()
+	_check(factors.call() == [1.0, 1.0, 1.0], "no help with the option off")
+	settings.catch_up = true
+	race._race_config.time_attack = true
+	race._help_catch_up()
+	_check(factors.call() == [1.0, 1.0, 1.0], "nor in time attack")
+	race._race_config.erase("time_attack")
+	race._help_catch_up()
+	_check(str(factors.call()) == "[0.9, 1.3, 1.14]", "who lies behind gets more: %s" % [factors.call()])
+	for i: int in range(race.players.size()):
+		race.players[i].race._live_progress = kept[i]
+		race.players[i].vehicle.catch_up = 1.0
 
 
 # Two cars meet: what one gives the other takes, half of the speed each; the box

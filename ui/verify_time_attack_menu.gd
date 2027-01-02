@@ -44,6 +44,16 @@ func _initialize() -> void:
 	var started: Dictionary = _pick(menu, "race:2")
 	_check(started.config.time_attack and started.config.ai == 0 and started.config.humans == 1 and started.config.laps == 999, "time attack: alone, no opponents, no end (0x428789)")
 	p.submit_time(0, 2, "time_attack", 75.25, "Spieler 1")
+	_check(menu.side_lines()[1] == "1:15.25" and menu.side_lines()[2] == "Spieler 1", "the best lap stands beside the chosen track")
+	while menu.screen != "title":
+		menu.back()
+	_pick(menu, "goto:one_player")
+	_pick(menu, "bonus_game")
+	_pick(menu, "goto:track")
+	_check(str(_pick(menu, "bonus:1").kind) == "not_implemented" and menu.background_colour() == "ORANGE", "a bonus game nobody found stays locked")
+	p.enter_vortex(0, 0)
+	var place: int = 0 if p.vortex_found(0, 0) else 1
+	_check(menu.entries()[place].enabled and not menu.entries()[1 - place].enabled, "the found one is open")
 	while menu.screen != "title":
 		menu.back()
 	_pick(menu, "goto:one_player")

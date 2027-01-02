@@ -42,6 +42,10 @@ func _initialize() -> void:
 	_check(menu.screen == "laps", "track choice opens the laps menu 0x1d")
 	_pick(menu, "laps:4")
 	_check(menu.screen == "league" and menu.league.races.size() == 1 and menu.league.races[0].world == 3 and menu.league.races[0].track == 3 and menu.league.races[0].laps == 4, "Mars 3 with 4 laps added, back in league")
+	_check(menu.side_lines().size() == 10 and menu.side_lines()[0] == menu.assets.text("TRK_NM_MAR3") + "   4" and menu.side_lines()[1] == "-------", "ten places beside it")
+	for _i: int in range(40):
+		await process_frame
+	_check(menu._side_box.size.x > 0.0 and menu._side_box.end.x < menu.size.x, "the box beside it stays in the picture")
 	_pick(menu, "league_random")
 	_check(menu.league.races.size() == 2, "random track added")
 	_pick(menu, "league_change")

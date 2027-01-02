@@ -110,7 +110,8 @@ const ENGLISH := {
 	"%s: im Rebuild noch nicht umgesetzt.": "%s: not built yet.", "Diese Welt ist noch nicht freigeschaltet.": "This world is still locked.",
 	"Sicherung konnte nicht geladen werden.": "The backup could not be loaded.", "Szene konnte nicht geöffnet werden.": "The scene could not be opened.",
 	"Originalrennen ist in diesem Build nicht enthalten.": "This build has no original races.", "Das Abenteuer ist in diesem Build nicht enthalten.": "This build has no adventure.",
-	"Erst eine Strecke hinzufügen.": "Add a track first.", "Liga: %d/%d Rennen   %s": "League: %d/%d races   %s", "Liga: %d/%d Rennen": "League: %d/%d races", "%s – Bestzeiten:   %s": "%s – best times:   %s",
+	"Dieses Bonus-Spiel ist noch nicht gefunden.": "This bonus game has not been found yet.",
+	"Erst eine Strecke hinzufügen.": "Add a track first.", "Liga: %d/%d Rennen": "League: %d/%d races", "%s – Bestzeiten:   %s": "%s – best times:   %s",
 	# network game
 	"Adresse eingeben": "Enter address", "Adresse des Gastgebers": "Address of the host", "%s  andere Version": "%s  other version", "%s  belegt": "%s  busy",
 	"Der Anschluss %d ist schon belegt.": "Port %d is already in use.", "Diese Adresse geht nicht.": "This address does not work.", "Verbinde mit %s ...": "Connecting to %s ...",
@@ -131,7 +132,7 @@ const ENGLISH := {
 	# options
 	"↑/↓ Auswahl   ←/→ ändern   Enter/A neu belegen   Esc/B zurück": "↑/↓ choose   ←/→ change   Enter/A set   Esc/B back", "↑/↓ Auswahl   ←/→ ändern   Enter/A übernehmen   Esc/B zurück": "↑/↓ choose   ←/→ change   Enter/A apply   Esc/B back",
 	"Optionen": "Options", "%s:  ◀ %s ▶": "%s:  ◀ %s ▶", "▶ %s": "▶ %s", "Auflösung": "Resolution", "Vollbild": "Full screen", "Renderskala (3D)": "Render scale (3D)", "Qualität": "Quality", "Spielversion": "Game version",
-	"Lautstärke": "Volume", "Musik": "Music", "Realistische Antriebe": "Realistic drivetrains", "Übernehmen": "Apply", "Zurück": "Back", "Niedrig": "Low", "Mittel": "Medium", "Hoch": "High", "Ultra": "Ultra", "An": "On", "Aus": "Off",
+	"Geräusche": "Sound effects", "Musik": "Music", "Realistische Antriebe": "Realistic drivetrains", "Übernehmen": "Apply", "Zurück": "Back", "Niedrig": "Low", "Mittel": "Medium", "Hoch": "High", "Ultra": "Ultra", "An": "On", "Aus": "Off",
 	"Gespeichert.": "Saved.", "Speichern fehlgeschlagen (%d).": "Saving failed (%d).", "Speichern fehlgeschlagen.": "Saving failed.",
 	"Spieler": "Player", "Standard wiederherstellen": "Restore defaults", "Neue Taste drücken (Esc bricht ab)": "Press the new key (Esc cancels)", "Diese Taste ist fest vergeben. Bitte eine andere drücken.": "This key is taken. Please press another one.",
 	# car builder

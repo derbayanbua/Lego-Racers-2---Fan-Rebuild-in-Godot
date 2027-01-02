@@ -1064,6 +1064,17 @@ func restart_race() -> Dictionary:
 	return started
 
 
+# 0x40E640, in races only (0x40BE14; the option counts in modes 0, 1, 2, 6, 8):
+# 1.1 in the middle of the field, 0.9 a quarter lap ahead, 1.3 a quarter behind.
+func _help_catch_up() -> void:
+	if not _menu_mode() in ["race", "league"] or bool(_race_config.get("time_attack", false)) or not GraphicsSettings.current().catch_up:
+		return
+	var at: Array = players.map(func(p: Dictionary) -> float: return p.race.snapshot().ranking_value)
+	var middle: float = (at.max() + at.min()) * 0.5
+	for i: int in range(players.size()):
+		players[i].vehicle.catch_up = 1.1 + 0.8 * clampf(middle - at[i], -0.25, 0.25)
+
+
 func _menu_mode() -> String:
 	if is_explore():
 		return "explore"

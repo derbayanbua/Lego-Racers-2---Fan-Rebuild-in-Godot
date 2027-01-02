@@ -45,13 +45,14 @@ static var _cached: Dictionary = {}
 
 static func defaults() -> Dictionary:
 	return {"fullscreen": false, "resolution": Vector2i(1920, 1080), "render_scale": 1.0,
-		"quality": QUALITY_HIGH, "vsync": true, "style": 1, "language": ""}
+		"quality": QUALITY_HIGH, "vsync": true, "style": 1, "language": "", "catch_up": true}
 
 
 static func sanitize(raw: Dictionary) -> Dictionary:
 	var s: Dictionary = defaults()
 	s.fullscreen = bool(raw.get("fullscreen", s.fullscreen))
 	s.vsync = bool(raw.get("vsync", s.vsync))
+	s.catch_up = bool(raw.get("catch_up", s.catch_up)) # a game option of the original (profile +0xA4)
 	s.quality = clampi(int(raw.get("quality", s.quality)), QUALITY_LOW, QUALITY_ULTRA)
 	s.style = clampi(int(raw.get("style", s.style)), 0, 1)
 	s.language = str(raw.get("language", "")) if load("res://shared/language.gd").ALL.has(raw.get("language", "")) else "" # "" = the computer's

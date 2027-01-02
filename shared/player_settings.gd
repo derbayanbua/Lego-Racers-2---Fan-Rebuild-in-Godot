@@ -2,8 +2,8 @@
 # user://settings/players.cfg (original: GameSave +0xA8 vibration, +0xB4 key
 # table per player; menus 0x1f, 0x11, 0x12; figure +0x7F6C, four values
 # head piece, face, torso, legs of 0..7, see shared/player_figure.gd).
-# Rebuild: default keys and buttons (the original ones are not in the binary),
-# name length, four players instead of two, the figure before the first choice
+# Rebuild: default keys and buttons (the original has the arrows for player 1 and
+# the number pad for player 2, 0x40A000), name length, four players instead of two, the figure before the first choice
 # (set ONE to FOUR of the original).
 extends RefCounted
 

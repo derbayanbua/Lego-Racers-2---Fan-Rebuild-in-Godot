@@ -190,6 +190,7 @@ func _advance_motion(delta: float) -> Dictionary:
 	var parameters: Dictionary = source_parameters.duplicate()
 	parameters.speed_norm = velocity.length() * float(rebuild_tuning.source_speed_factor)
 	parameters.owner_scalar_194 = _turbo_step(delta)
+	parameters.profile_factor = catch_up
 	if bool(rebuild_tuning.get("four_wheels", false)):
 		parameters.surface_factor = DriveProfile.GROUND_TORQUE_LOSS if wheel_contacts > 0 else DriveProfile.AIR_TORQUE_LOSS
 	var stage: Dictionary = _stage
@@ -291,6 +292,9 @@ var grip_bonus: float = 0.0
 var gravity_factor: float = 1.0
 # Adventure (modes 6/7): impact strength x (1 - shield award x 0.9), set by the race.
 var impact_factor: float = 1.0
+# Engine, brake and tyre friction together (Racer+0x128), set by the race:
+# whoever lies behind gets more of it, see original_track_race.gd.
+var catch_up: float = 1.0
 
 
 func _turbo_step(delta: float) -> float:
@@ -957,7 +961,7 @@ func _advance_four_wheels(stage: Dictionary, delta: float) -> Dictionary:
 			var along: Vector3 = forward.rotated(up, wheel_angle) if front else forward
 			var slip: Vector3 = along * wheel_speeds[i] * P.WHEEL_RADIUS - v
 			wheel_slip[i] = 0.0 if asleep else slip.slide(contact.normal).length()
-			var tyre: Vector3 = P.tyre_force(slip, contact.normal, load, contact.friction, grip_bonus, grip_loss) if not asleep else Vector3.ZERO
+			var tyre: Vector3 = P.tyre_force(slip, contact.normal, load, contact.friction, grip_bonus, grip_loss) * catch_up if not asleep else Vector3.ZERO
 			back_torque = -tyre.dot(along) * P.WHEEL_RADIUS
 			var total: Vector3 = up * load + tyre
 			force += total

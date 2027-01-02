@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.5.0 (02.01.2027)
+
+**DE**
+- **Aufholhilfe:** Wer im Rennen hinten liegt, bekommt bis zu 30 % mehr Motorkraft, Bremse und Haftung, wer weit vorn
+  liegt, 10 % weniger. Das gilt für alle Autos und lässt sich unter Optionen → „Aufholen“ abschalten.
+- **Menüs in den Farben des Originals:** blau, rot, gelb oder orange hinterlegt, je nach Menü. Überschriften sind hellgelb,
+  in der Pause blaugrün, der gewählte Eintrag leuchtet kräftiger rot. Beim Wechsel klappt der Kasten zu und wieder auf.
+- **Zweiter Kasten** neben der Auswahl: die beste Runde der Strecke, die Bestzeit des Bonus-Spiels und die Rennen der Liga.
+- **Vor dem Beenden** fragt das Spiel nach. Im Hauptmenü führt auch die Rücktaste dorthin.
+- **Bonus-Spiele** lassen sich im Menü erst wählen, wenn du sie in der Welt gefunden hast.
+- **Welten in der richtigen Reihenfolge**, und das Menü merkt sich die zuletzt gewählte Welt und Strecke.
+- **Geräusche und Musik** haben getrennte Regler. Die Musik war bisher zu leise.
+- **Tropfen und Flocken auf der Kamera** haften erst und rutschen dann ab, Flocken drehen sich gleichmäßig.
+
+**EN**
+- **Catch-up help:** whoever lies behind in a race gets up to 30 % more engine power, brakes and grip, whoever is far
+  ahead gets 10 % less. It counts for all cars and can be switched off under Options → "Catch up".
+- **Menus in the colours of the original:** blue, red, yellow or orange behind them, depending on the menu. Headings are
+  pale yellow, blue-green in the pause menu, and the chosen entry glows in a stronger red. The box folds up and opens again when the
+  menu changes.
+- **A second box** beside the choice: the best lap of the track, the best time of the bonus game and the races of the league.
+- **The game asks before it quits.** In the main menu the back key leads there too.
+- **Bonus games** can only be chosen in the menu once you have found them in the world.
+- **Worlds in the right order**, and the menu remembers the world and track chosen last.
+- **Sound effects and music** have separate controls. The music used to be too quiet.
+- **Drops and flakes on the camera** stick first and then slide off, flakes turn steadily.
+
 ## 1.4.0 (01.01.2027)
 
 **DE**

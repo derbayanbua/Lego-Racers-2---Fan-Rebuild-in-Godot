@@ -12,7 +12,6 @@ var _player: AudioStreamPlayer
 var _root: String = ""
 var _current: String = ""
 var _next: String = ""
-var volume: float = 0.8
 var _ducked: float = 0.0
 
 
@@ -61,9 +60,9 @@ func _process(delta: float) -> void:
 
 
 func _set_volume() -> void:
-	var loud: float = linear_to_db(maxf(volume, 0.0001))
+	var loud: float = 0.0
 	if _ducked > 0.0: # the option's volume counts in the original's 0.11
-		loud = minf(loud, linear_to_db(0.11) - AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")))
+		loud = minf(loud, linear_to_db(0.11) - AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")) - AudioServer.get_bus_volume_db(0))
 	_player.volume_db = loud
 
 

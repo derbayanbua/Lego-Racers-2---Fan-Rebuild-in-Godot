@@ -12,7 +12,7 @@ const Drivetrain = preload("res://progression/drivetrain.gd")
 const Audio = preload("res://shared/audio_settings.gd")
 const ROW_TITLES: Dictionary = {
 	"resolution": "Auflösung", "fullscreen": "Vollbild", "render_scale": "Renderskala (3D)",
-	"quality": "Qualität", "style": "Spielversion", "vsync": "VSync", "master_volume": "Lautstärke", "music_volume": "Musik", "realistic_drive": "Realistische Antriebe", "apply": "Übernehmen", "back": "Zurück",
+	"quality": "Qualität", "style": "Spielversion", "vsync": "VSync", "master_volume": "Geräusche", "music_volume": "Musik", "realistic_drive": "Realistische Antriebe", "apply": "Übernehmen", "back": "Zurück",
 }
 
 # Tests switch these off: no window changes, no scene change.

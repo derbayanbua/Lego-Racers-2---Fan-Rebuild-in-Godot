@@ -10,7 +10,7 @@ const PARAMETERS: Dictionary = {
 	"drive_gain_1a4": 1.0,    # block +0xF4
 	"brake_scale_1a8": 2000.0, # block +0x100
 	"surface_factor": 1.0,    # Racer+0xE8 default 1.0 (FUN_00445BB0)
-	"profile_factor": 1.0,    # Racer+0x128, 1.0 while the car is active (ANALYZED)
+	"profile_factor": 1.0,    # Racer+0x128, the catch-up help (0x40E640), set per step by the body
 	"owner_scalar_194": 0.0,
 	"car_scalar_218": 0.0,
 }

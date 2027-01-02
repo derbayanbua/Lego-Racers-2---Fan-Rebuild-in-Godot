@@ -103,7 +103,7 @@ func _run() -> void:
 	_key(ui, KEY_LEFT)
 	_key(ui, KEY_LEFT)
 	var music_bus: int = AudioServer.get_bus_index("Music")
-	check(ui.settings.music_volume == 6 and music_bus >= 0 and AudioServer.get_bus_volume_db(music_bus) < -4.0, "music row lowers the Music bus")
+	check(ui.settings.music_volume == 6 and music_bus >= 0 and absf(AudioServer.get_bus_volume_db(music_bus) + AudioServer.get_bus_volume_db(0) - linear_to_db(0.6)) < 0.01, "music row sets the music alone, whatever the effects stand at")
 	_key(ui, KEY_DOWN)
 	_key(ui, KEY_ENTER)
 	check(ui.settings.realistic_drive == true, "Enter toggles Realistische Antriebe")
