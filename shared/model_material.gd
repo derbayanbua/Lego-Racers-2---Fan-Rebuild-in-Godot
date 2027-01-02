@@ -164,7 +164,34 @@ const MOVES := {
 static var _shaders: Dictionary = {}
 static var _clips: Dictionary = {} # list -> [hold times, textures]
 static var _moving: Dictionary = {} # list -> AnimatedTexture
-static var _pictures: Dictionary = {}
+static var _pictures: Dictionary = {} # file -> WeakRef, every picture is in the graphics memory once
+static var _sharing: Sharing = null
+
+
+# Takes the pictures out of a model before they are read, `picture` reads them.
+class Sharing extends GLTFDocumentExtension:
+	func _import_preflight(state: GLTFState, _extensions: PackedStringArray) -> Error:
+		var json: Dictionary = state.json
+		var textures: Array = json.get("textures", [])
+		var images: Array = json.get("images", [])
+		for image: Dictionary in images:
+			if not str(image.get("uri", "")).contains("/original-textures-upscaled-v1/pixels/"):
+				return OK
+		for material: Dictionary in json.get("materials", []):
+			var look: Dictionary = material.get("pbrMetallicRoughness", {})
+			if look.has("baseColorTexture"):
+				material.get_or_add("extras", {}).picture = str(images[int(textures[int(look.baseColorTexture.index)].source)].uri).get_file().get_basename()
+				look.erase("baseColorTexture")
+		json.erase("textures")
+		json.erase("images")
+		state.json = json
+		return OK
+
+
+static func share_pictures() -> void:
+	if _sharing == null:
+		_sharing = Sharing.new()
+		GLTFDocument.register_gltf_document_extension(_sharing)
 
 
 # Gives every surface of a freshly loaded scene its original material.
@@ -225,7 +252,7 @@ static func _build(old: BaseMaterial3D, extras: Dictionary, see_through: Array, 
 			material.set_shader_parameter(slot, Vector3(values[slot][0], values[slot][1], values[slot][2]))
 	material.set_shader_parameter("power", float(values.get("power", 0.0)))
 	material.set_shader_parameter("opacity", glass)
-	material.set_shader_parameter("picture", old.albedo_texture)
+	material.set_shader_parameter("picture", picture(extras.picture) if extras.has("picture") else old.albedo_texture)
 	if not layer.is_empty():
 		material.set_shader_parameter("second", picture(layer[1]))
 	if moved == "PORTAL":
@@ -308,13 +335,14 @@ static func _running(list: String, frames: Array) -> AnimatedTexture:
 
 
 static func picture(file: String) -> Texture2D:
-	if not _pictures.has(file):
+	var known: Texture2D = _pictures[file].get_ref() if _pictures.has(file) else null
+	if known == null:
 		var bundle: Dictionary = WorldCache._resolve_bundle("original-textures-upscaled-v1")
 		var image := Image.new()
 		if image.load_png_from_buffer(FileAccess.get_file_as_bytes(str(bundle.get("root", "")) + "pixels/%s.png" % file)) == OK:
 			image.generate_mipmaps()
-			_pictures[file] = ImageTexture.create_from_image(image)
+			known = ImageTexture.create_from_image(image)
+			_pictures[file] = weakref(known)
 		else:
 			push_warning("Bild fehlt: " + file)
-			_pictures[file] = null
-	return _pictures[file]
+	return known

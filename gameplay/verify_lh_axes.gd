@@ -142,6 +142,11 @@ func _check_models() -> void:
 	check(not lit.is_empty() and lit.all(func(m): return m.get_shader_parameter("picture") != null and absf(m.get_shader_parameter("emissive").x - 0.565) < 0.01), "self-lit material shows its texture %s" % [lit.map(func(m): return m.get_shader_parameter("emissive"))])
 	if barrier != null:
 		barrier.free()
+	var twins: Array = [LH.load_gltf(models.root + POLICE_SIGN), LH.load_gltf(models.root + POLICE_SIGN)]
+	var shown: Array = twins.map(func(n): return n.find_children("*", "MeshInstance3D", true, false)[0].mesh.surface_get_material(0).get_shader_parameter("picture"))
+	check(shown[0] != null and shown[0] == shown[1], "models share their pictures")
+	for twin: Node3D in twins:
+		twin.free()
 	# [model, blending, opacity, second layer, moved, picture sequence, corner colours]
 	for sample: Array in [["LOM/OBJECTS/MODELS/WATERFALL2", 4, 1.0, 4, "", false, false], ["COMMON/MODELS/PICKUPS/PLASBALL", 1, 0.89, 0, "", true, false],
 			["ARCTIC/OBJECTS/MODELS/BIG_CRYSTAL", 0, 1.0, 1, "CRYSTL", false, false], ["LOM/OBJECTS/MODELS/POWER_STORE", 0, 1.0, 0, "", false, true],

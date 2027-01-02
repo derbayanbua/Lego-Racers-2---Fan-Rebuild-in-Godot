@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.1 (02.01.2027)
+
+**DE**
+- **Weniger Grafikspeicher:** Modelle teilen sich gleiche Bilder. Je nach Welt brauchen die Bilder 18 bis 52 % weniger
+  Speicher, am meisten spart Dino Island.
+- **Rennen laden etwas schneller**, im Test rund 10 %.
+
+**EN**
+- **Less graphics memory:** models share the same pictures. Depending on the world, the pictures need 18 to 52 % less
+  memory, Dino Island saves most.
+- **Races load a little faster**, about 10 % in the test.
+
 ## 1.5.0 (02.01.2027)
 
 **DE**

@@ -275,6 +275,7 @@ static func load_gltf(path: String, state: GLTFState = null) -> Node3D:
 	preload("res://ui/loading_screen.gd").tick()
 	if not FileAccess.file_exists(path):
 		return null
+	ModelMaterial.share_pictures()
 	var doc := GLTFDocument.new()
 	var st: GLTFState = state if state != null else GLTFState.new()
 	if doc.append_from_file(path, st) != OK:
